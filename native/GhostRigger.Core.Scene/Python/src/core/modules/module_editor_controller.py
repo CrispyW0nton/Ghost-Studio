@@ -6833,13 +6833,25 @@ class ModuleEditorController:
         resolution: int = 64,
         include_world_ambient: bool = True,
         use_shadows: bool = True,
+        bake_profile: str | None = None,
     ):
-        """Bake one imported surface and commit its vanilla-shaped TPC atomically."""
+        """Bake one imported surface and commit its vanilla-shaped TPC atomically.
+
+        ``bake_profile`` is ``legacy`` or ``rootway_v2``; ``None`` uses
+        ``DEFAULT_MAP_STUDIO_BAKE_PROFILE``.
+        """
 
         from dataclasses import replace as _replace
 
-        from src.core.lighting.lightmap_bake_settings import LightmapBakeSettings
+        from src.core.lighting.lightmap_bake_settings import (
+            BAKE_PROFILE_ROOTWAY_V2,
+            DEFAULT_MAP_STUDIO_BAKE_PROFILE,
+            LightmapBakeSettings,
+            normalize_bake_profile,
+        )
         from src.core.workflow.map_studio_lightmap_apply import apply_imported_surface_lightmap
+
+        profile = normalize_bake_profile(bake_profile or DEFAULT_MAP_STUDIO_BAKE_PROFILE)
 
         authored = self._load_authored_project_or_raise()
         clean_resref = validate_kotor_texture_resref(lightmap_resref)
@@ -6855,17 +6867,27 @@ class ModuleEditorController:
             (float(sun_ambient[index]) + float(dynamic_ambient[index])) / (2.0 * 255.0)
             for index in range(3)
         )
-        settings = LightmapBakeSettings(
-            resolution=int(resolution),
-            bake_resolution=int(resolution),
-            include_ambient=bool(include_world_ambient),
-            background_color=background,
-            use_shadows=bool(use_shadows),
-            include_diffuse=True,
-            output_format="tga",
-            generate_manifest=False,
-            preview_after_bake=False,
-        )
+        if profile == BAKE_PROFILE_ROOTWAY_V2:
+            settings = LightmapBakeSettings.for_rootway(
+                resolution=int(resolution),
+                bake_resolution=int(resolution),
+                use_shadows=bool(use_shadows),
+                output_format="tga",
+                generate_manifest=False,
+                preview_after_bake=False,
+            )
+        else:
+            settings = LightmapBakeSettings(
+                resolution=int(resolution),
+                bake_resolution=int(resolution),
+                include_ambient=bool(include_world_ambient),
+                background_color=background,
+                use_shadows=bool(use_shadows),
+                include_diffuse=True,
+                output_format="tga",
+                generate_manifest=False,
+                preview_after_bake=False,
+            )
         try:
             result = apply_imported_surface_lightmap(
                 authored,

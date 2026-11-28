@@ -32,6 +32,33 @@ _LIGHTING_MODEL_ALIASES = {
 }
 
 
+# Bake profile (Map Studio surfaces).  "legacy": the solver above, unchanged.  "rootway_v2": a Cycles bake through
+# headless Blender (direct + indirect light, soft shadows, coloured bounce, 2x supersample, island-aware filter, pixel
+# margins) encoded for an engine that draws albedo x lightmap x 2 with a gain and an ambient floor
+# (src.core.lighting.cycles_lightmap_baker, src.core.lighting.lightmap_rootway).
+BAKE_PROFILE_LEGACY = "legacy"
+BAKE_PROFILE_ROOTWAY_V2 = "rootway_v2"
+BAKE_PROFILES = (BAKE_PROFILE_LEGACY, BAKE_PROFILE_ROOTWAY_V2)
+# The profile Map Studio uses when the caller names none.  It changes to rootway_v2 only after director approval.
+DEFAULT_MAP_STUDIO_BAKE_PROFILE = BAKE_PROFILE_LEGACY
+_BAKE_PROFILE_ALIASES = {
+    "legacy": BAKE_PROFILE_LEGACY,
+    "ghost": BAKE_PROFILE_LEGACY,
+    "v1": BAKE_PROFILE_LEGACY,
+    "rootway_v2": BAKE_PROFILE_ROOTWAY_V2,
+    "rootway": BAKE_PROFILE_ROOTWAY_V2,
+    "v2": BAKE_PROFILE_ROOTWAY_V2,
+    "cycles": BAKE_PROFILE_ROOTWAY_V2,
+}
+
+
+def normalize_bake_profile(value: object) -> str:
+    key = str(value or BAKE_PROFILE_LEGACY).strip().lower()
+    if key not in _BAKE_PROFILE_ALIASES:
+        raise ValueError(f"Unknown lightmap bake profile {value!r}; expected one of {BAKE_PROFILES}.")
+    return _BAKE_PROFILE_ALIASES[key]
+
+
 def uses_kotor_engine_model(settings: object) -> bool:
     """True when ``settings`` (any settings-like object) selects the KOTOR engine light model."""
 
@@ -98,6 +125,25 @@ class LightmapBakeSettings:
     kotor_apply_multiplier: bool = False
     # Stored value = clamp(E * exposure) ** (1 / encode_gamma); 1.0 keeps the lightmap linear in stored bytes.
     encode_gamma: float = 1.0
+    # Bake profile (see BAKE_PROFILES).  The rootway_* fields, blender_executable and gpu_lock_paths apply to
+    # "rootway_v2" only.
+    bake_profile: str = BAKE_PROFILE_LEGACY
+    rootway_gain: float = 1.41
+    rootway_ambient_floor: tuple[float, float, float] = (0.085, 0.10, 0.13)
+    rootway_samples: int = 192
+    rootway_bounces: int = 4
+    rootway_supersample: int = 2
+    rootway_denoise: bool = True
+    rootway_light_size: float = 0.15
+    rootway_selfillum_pattern: str = r"_g([.][0-9]+)?$"
+    rootway_selfillum_emit_strength: float = 1.0
+    rootway_skip_pattern: str = ""
+    rootway_reuse: bool = True
+    rootway_cache_dir: str = ""
+    rootway_timeout_seconds: float = 1800.0
+    rootway_gpu_name: str = ""
+    blender_executable: str = ""
+    gpu_lock_paths: tuple[str, ...] = ()
 
     warnings: list[str] = field(default_factory=list, repr=False)
 
@@ -161,6 +207,28 @@ class LightmapBakeSettings:
         clean.kotor_cutoff_scale = _non_negative_float(clean.kotor_cutoff_scale, 1.0, "KOTOR cutoff scale", clean.warnings)
         clean.kotor_apply_multiplier = bool(clean.kotor_apply_multiplier)
         clean.encode_gamma = _positive_float(clean.encode_gamma, 1.0, "encode gamma", clean.warnings)
+        try:
+            clean.bake_profile = normalize_bake_profile(clean.bake_profile)
+        except ValueError as exc:
+            clean.warnings.append(f"{exc} Using {BAKE_PROFILE_LEGACY!r}.")
+            clean.bake_profile = BAKE_PROFILE_LEGACY
+        clean.rootway_gain = _positive_float(clean.rootway_gain, 1.41, "rootway gain", clean.warnings)
+        try:
+            floor = tuple(max(0.0, float(v)) for v in tuple(clean.rootway_ambient_floor)[:3])
+            clean.rootway_ambient_floor = floor if len(floor) == 3 else (0.085, 0.10, 0.13)
+        except (TypeError, ValueError):
+            clean.warnings.append("Invalid rootway ambient floor; using (0.085, 0.10, 0.13).")
+            clean.rootway_ambient_floor = (0.085, 0.10, 0.13)
+        clean.rootway_samples = max(1, _int(clean.rootway_samples, 192))
+        clean.rootway_bounces = max(0, _int(clean.rootway_bounces, 4))
+        clean.rootway_supersample = min(4, max(1, _int(clean.rootway_supersample, 2)))
+        clean.rootway_light_size = _non_negative_float(clean.rootway_light_size, 0.15, "rootway light size", clean.warnings)
+        clean.rootway_selfillum_emit_strength = _non_negative_float(
+            clean.rootway_selfillum_emit_strength, 1.0, "rootway self-illumination emit strength", clean.warnings
+        )
+        clean.gpu_lock_paths = tuple(str(p) for p in tuple(clean.gpu_lock_paths or ()) if str(p).strip())
+        if clean.bake_profile == BAKE_PROFILE_ROOTWAY_V2 and clean.padding_pixels < 4:
+            clean.padding_pixels = 4
         return clean
 
     def validate(self) -> list[str]:
@@ -232,6 +300,21 @@ class LightmapBakeSettings:
             "kotor_falloff": "engine",
             "kotor_cutoff_scale": 1.0,
             "kotor_apply_multiplier": False,
+            "quality_preset": "custom",
+        }
+        values.update(overrides)
+        return cls(**values).normalized()
+
+    @classmethod
+    def for_rootway(cls, **overrides: Any) -> "LightmapBakeSettings":
+        """The rootway_v2 profile: Cycles bake, gain 1.41, ambient floor 0.085/0.10/0.13, 192 samples, 8 px margin."""
+
+        values: dict[str, Any] = {
+            "bake_profile": BAKE_PROFILE_ROOTWAY_V2,
+            "include_diffuse": False,
+            "use_shadows": True,
+            "padding_pixels": 8,
+            "dilation_passes": 8,
             "quality_preset": "custom",
         }
         values.update(overrides)
