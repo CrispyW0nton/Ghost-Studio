@@ -14,12 +14,12 @@ import hashlib
 import io
 import json
 from dataclasses import asdict, dataclass, field, replace
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 import numpy as np
 from PIL import Image
 
-from src.core.lighting.lightmap_bake_settings import LightmapBakeSettings
+from src.core.lighting.lightmap_bake_settings import BAKE_PROFILE_ROOTWAY_V2, LightmapBakeSettings
 from src.core.lighting.lightmap_baker import LightmapBaker
 from src.core.lighting.uv_atlas_generator import UVAtlasGenerator
 from src.core.modules.authored_imported_mesh import (
@@ -162,12 +162,18 @@ def apply_imported_surface_lightmap(
     room_lights: Sequence[AuthoredRoomLight] | None = None,
     baker: LightmapBaker | None = None,
     uv_generator: UVAtlasGenerator | None = None,
+    albedo_lookup: Callable[[str], Sequence[float] | None] | None = None,
 ) -> MapStudioLightmapApplyResult:
     """Bake and apply one imported-room surface lightmap in memory.
 
     The function never mutates ``project``, its room/surface records, the
     caller's settings, or a KMAP object.  Any validation, atlas, remap, bake,
     encoding, or preservation failure returns the original project object.
+
+    ``settings.bake_profile`` picks the baker: ``legacy`` (Ghost's direct-light
+    solver) or ``rootway_v2`` (Cycles through headless Blender; see
+    ``_bake_surface_bytes_rootway``).  ``albedo_lookup`` maps a texture resref to
+    its mean RGB for coloured bounce light in ``rootway_v2``.
     """
 
     warnings: list[str] = []
@@ -281,14 +287,27 @@ def apply_imported_surface_lightmap(
                 f"Room {target_room_resref} has no active lightmap lights and ambient/indirect lighting is disabled; "
                 "the baked lightmap will be black."
             )
-        renderer_baker = baker or LightmapBaker()
-        rgba_bytes, tga_bytes, bake_warnings = _bake_surface_bytes(
-            renderer_baker,
-            mesh,
-            active_lights,
-            bake_settings,
-            occluder_meshes=room_occluders,
-        )
+        rootway_proof: dict[str, Any] | None = None
+        if bake_settings.bake_profile == BAKE_PROFILE_ROOTWAY_V2:
+            rgba_bytes, tga_bytes, bake_warnings, rootway_proof = _bake_surface_bytes_rootway(
+                mesh,
+                source_surface,
+                primitive,
+                surface_index,
+                room.position,
+                active_lights,
+                bake_settings,
+                albedo_lookup=albedo_lookup,
+            )
+        else:
+            renderer_baker = baker or LightmapBaker()
+            rgba_bytes, tga_bytes, bake_warnings = _bake_surface_bytes(
+                renderer_baker,
+                mesh,
+                active_lights,
+                bake_settings,
+                occluder_meshes=room_occluders,
+            )
         warnings.extend(bake_warnings)
         tpc_bytes = encode_kotor_lightmap_tpc_rgba(
             rgba_bytes,
@@ -345,6 +364,9 @@ def apply_imported_surface_lightmap(
                 "fallback_formats": ["TGA", "TXI"],
             },
         }
+        if rootway_proof is not None:
+            proof["bake_profile"] = BAKE_PROFILE_ROOTWAY_V2
+            proof["rootway"] = rootway_proof
         sidecar = MapStudioLightmapSidecar(
             room_resref=target_room_resref,
             surface_role=surface_role,
@@ -513,6 +535,8 @@ def _surface_index(primitive: ImportedMeshRoomPrimitive, role_or_index: str | in
 
 
 def _normalized_settings(settings: LightmapBakeSettings | None, resolution: int | None) -> LightmapBakeSettings:
+    # No settings: the plain LightmapBakeSettings() (legacy).  Map Studio's controller picks the profile
+    # (DEFAULT_MAP_STUDIO_BAKE_PROFILE) and always passes settings.
     candidate = copy.deepcopy(settings) if settings is not None else LightmapBakeSettings()
     if not isinstance(candidate, LightmapBakeSettings):
         raise TypeError("Map Studio lightmap settings must be LightmapBakeSettings.")
@@ -629,6 +653,135 @@ def _bake_surface_bytes(
     if solver_warning:
         bake_warnings.append(solver_warning)
     return rgba_bytes, output.getvalue(), tuple(bake_warnings)
+
+
+def _bake_surface_bytes_rootway(
+    mesh: _SurfaceBakeMesh,
+    source_surface: ImportedMeshSurface,
+    primitive: ImportedMeshRoomPrimitive,
+    surface_index: int,
+    room_position: Any,
+    lights: Sequence[_AuthoredBakeLight],
+    settings: LightmapBakeSettings,
+    *,
+    albedo_lookup: Callable[[str], Sequence[float] | None] | None = None,
+) -> tuple[bytes, bytes, tuple[str, ...], dict[str, Any]]:
+    """rootway_v2: bake the remapped target in a Cycles scene of its whole room, then encode for albedo x LM x 2.
+
+    Every other surface of the room is scene geometry (shadows and coloured bounce) unless it matches
+    ``rootway_skip_pattern`` or neither renders nor casts shadows.  A self-illuminated target (non-zero ``selfillum``
+    or a name matching ``rootway_selfillum_pattern``) gets a flat stored 0.5 without a bake; self-illuminated scene
+    surfaces emit their colour so their glow reaches neighbours.  Ambient-only lights join the ambient floor.
+    """
+
+    import re
+
+    from src.core.lighting import lightmap_rootway as rw
+    from src.core.lighting.cycles_lightmap_baker import CyclesBakeMesh, CyclesLightmapBaker
+
+    res = int(settings.resolution)
+    notes: list[str] = []
+    skip = re.compile(settings.rootway_skip_pattern) if settings.rootway_skip_pattern else None
+    glow_rx = re.compile(settings.rootway_selfillum_pattern) if settings.rootway_selfillum_pattern else None
+
+    def skipped(surface: ImportedMeshSurface) -> bool:
+        return bool(skip and (skip.search(str(surface.name or "")) or skip.search(str(surface.texture or ""))))
+
+    def glows(surface: ImportedMeshSurface) -> bool:
+        lit = any(float(c) > 0.0 for c in tuple(surface.selfillum or (0.0, 0.0, 0.0))[:3])
+        return lit or bool(glow_rx and glow_rx.search(str(surface.name or "")))
+
+    def albedo(surface: ImportedMeshSurface) -> tuple[float, float, float]:
+        value = albedo_lookup(str(surface.texture or "")) if albedo_lookup is not None else None
+        if value is None:
+            value = tuple(0.4 * float(c) for c in tuple(surface.diffuse or (1.0, 1.0, 1.0))[:3])
+        return tuple(min(0.95, max(0.0, float(c))) for c in tuple(value)[:3])
+
+    if skipped(source_surface):
+        raise ValueError(f"Surface {source_surface.name!r} matches the rootway skip pattern; it is not baked.")
+    uv2 = np.asarray(mesh.uvs_lm, dtype=np.float64)
+    faces = np.asarray(mesh.faces, dtype=np.int64)
+    info: dict[str, Any] = {
+        "margin_report": rw.margin_report(uv2, faces, res, int(settings.padding_pixels)),
+        "self_illuminated": glows(source_surface),
+        "gain": float(settings.rootway_gain),
+    }
+    if info["self_illuminated"]:
+        stored = np.full((res, res, 3), rw.SELFILLUM_STORED, dtype=np.float32)
+        info["device"] = "none: flat self-illumination lightmap"
+        info["ambient_floor"] = list(settings.rootway_ambient_floor)
+    else:
+        offset = np.asarray(tuple(room_position)[:3], dtype=np.float64)
+
+        def scene_mesh(name: str, bake: _SurfaceBakeMesh, surface: ImportedMeshSurface, **extra: Any) -> CyclesBakeMesh:
+            normals = np.asarray(bake.normals, dtype=np.float32) if len(bake.normals) == len(bake.vertices) else None
+            return CyclesBakeMesh(
+                name=name,
+                vertices=np.asarray(bake.vertices, dtype=np.float64) + offset,
+                faces=np.asarray(bake.faces, dtype=np.int64),
+                normals=normals,
+                albedo=albedo(surface),
+                alpha=float(surface.alpha if surface.alpha is not None else 1.0),
+                cast_shadow=bool(surface.has_shadow) and bool(settings.use_shadows),
+                selfillum=tuple(float(c) for c in tuple(surface.selfillum or (0.0, 0.0, 0.0))[:3]),
+                emits=glows(surface),
+                **extra,
+            )
+
+        scene: list[CyclesBakeMesh] = [
+            scene_mesh(f"target_{surface_index}", mesh, source_surface, uv2=uv2.astype(np.float32), target=True)
+        ]
+        for index, surface in enumerate(primitive.surfaces):
+            if index == surface_index or skipped(surface) or (not surface.render and not surface.has_shadow):
+                continue
+            other = _surface_bake_mesh(surface, room_position)
+            if other.faces:
+                scene.append(scene_mesh(f"surface_{index}", other, surface))
+        rows: list[dict[str, Any]] = []
+        ambient_extra = np.zeros(3, dtype=np.float64)
+        not_point = []
+        for light in lights:
+            if light.ambient_only:
+                ambient_extra += np.asarray(light.color, dtype=np.float64) * float(light.intensity) * 0.25
+                continue
+            if light.type not in ("point", "omni", ""):
+                not_point.append(light.name)
+            rows.append({
+                "name": light.name,
+                "position": [float(v) for v in light.position],
+                "color": [float(v) for v in light.color],
+                "intensity": float(light.intensity),
+                "range": float(light.radius),
+                "soft_size": float(settings.rootway_light_size),
+                "casts_shadows": bool(light.casts_shadows) and bool(settings.use_shadows),
+            })
+        if not_point:
+            notes.append(f"rootway_v2 bakes every light as a windowed point light: {', '.join(not_point[:8])}")
+        baked = CyclesLightmapBaker().bake(scene, rows, settings)[scene[0].name]
+        floor = np.asarray(settings.rootway_ambient_floor, dtype=np.float64) + ambient_extra
+        stored = rw.encode_rootway(baked.linear, settings.rootway_gain, floor)
+        notes.extend(baked.messages)
+        info.update(
+            device=baked.device,
+            cached=baked.cached,
+            scene_surface_count=len(scene) - 1,
+            ambient_floor=[round(float(v), 4) for v in floor],
+            coverage=round(float(baked.coverage.mean()), 4),
+            linear_mean=round(float(baked.linear[baked.coverage].mean()), 4) if baked.coverage.any() else 0.0,
+            clipped_fraction=round(float((stored[baked.coverage] >= 1.0).mean()), 4) if baked.coverage.any() else 0.0,
+        )
+    rgb8 = (np.clip(stored, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+    alpha = np.full((res, res, 1), 255, dtype=np.uint8)
+    rgba8 = np.concatenate((rgb8[:, :, :3], alpha), axis=2)
+    output = io.BytesIO()
+    Image.fromarray(rgba8, "RGBA").save(output, format="TGA")
+    report = info["margin_report"]
+    if report.get("islands_closer_than_2px"):
+        notes.append(f"UV2: {report['islands_closer_than_2px']} island(s) closer than 2 px at {res} px; bilinear filtering will bleed")
+    if report.get("islands_without_own_texel"):
+        notes.append(f"UV2: {report['islands_without_own_texel']} island(s) own no texel centre at {res} px (covered by the 2x bake)")
+    info["messages"] = list(notes)
+    return rgba8.tobytes(order="C"), output.getvalue(), tuple(notes), info
 
 
 def _surface_proof(surface: ImportedMeshSurface) -> dict[str, Any]:

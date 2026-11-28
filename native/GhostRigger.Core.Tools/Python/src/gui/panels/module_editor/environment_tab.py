@@ -131,6 +131,23 @@ class MapStudioEnvironmentTab(QtWidgets.QWidget):
         for resolution in (64, 128, 256, 512, 1024):
             self.lightmap_resolution_combo.addItem(f"{resolution} x {resolution}", resolution)
         lightmap_form.addRow("Resolution", self.lightmap_resolution_combo)
+        self.lightmap_profile_combo = QtWidgets.QComboBox(self.lightmap_group)
+        self.lightmap_profile_combo.setObjectName("mapStudioLightmapBakeProfileComboBox")
+        self.lightmap_profile_combo.addItem("Rootway v2 (Cycles: bounce light, soft shadows)", "rootway_v2")
+        self.lightmap_profile_combo.addItem("Legacy (Ghost direct light)", "legacy")
+        try:
+            from src.core.lighting.lightmap_bake_settings import DEFAULT_MAP_STUDIO_BAKE_PROFILE
+
+            self.lightmap_profile_combo.setCurrentIndex(
+                max(0, self.lightmap_profile_combo.findData(DEFAULT_MAP_STUDIO_BAKE_PROFILE))
+            )
+        except Exception:
+            pass
+        self.lightmap_profile_combo.setToolTip(
+            "Rootway v2 bakes in Cycles through Blender (needs Blender; world ambient is replaced by the ambient floor). "
+            "Legacy is Ghost's direct-light solver."
+        )
+        lightmap_form.addRow("Baker", self.lightmap_profile_combo)
         self.lightmap_world_ambient_check = QtWidgets.QCheckBox("Bake ARE world ambient", self.lightmap_group)
         self.lightmap_world_ambient_check.setObjectName("mapStudioLightmapWorldAmbientCheckBox")
         self.lightmap_world_ambient_check.setChecked(True)
@@ -452,6 +469,7 @@ class MapStudioEnvironmentTab(QtWidgets.QWidget):
             "resolution": int(self.lightmap_resolution_combo.currentData() or 64),
             "include_world_ambient": bool(self.lightmap_world_ambient_check.isChecked()),
             "use_shadows": bool(self.lightmap_shadows_check.isChecked()),
+            "bake_profile": str(self.lightmap_profile_combo.currentData() or "") or None,
         }
 
     def set_lightmap_context(
