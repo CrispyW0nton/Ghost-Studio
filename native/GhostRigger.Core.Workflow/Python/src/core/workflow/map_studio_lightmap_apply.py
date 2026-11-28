@@ -19,11 +19,7 @@ from typing import Any, Callable, Sequence
 import numpy as np
 from PIL import Image
 
-from src.core.lighting.lightmap_bake_settings import (
-    BAKE_PROFILE_ROOTWAY_V2,
-    DEFAULT_MAP_STUDIO_BAKE_PROFILE,
-    LightmapBakeSettings,
-)
+from src.core.lighting.lightmap_bake_settings import BAKE_PROFILE_ROOTWAY_V2, LightmapBakeSettings
 from src.core.lighting.lightmap_baker import LightmapBaker
 from src.core.lighting.uv_atlas_generator import UVAtlasGenerator
 from src.core.modules.authored_imported_mesh import (
@@ -539,11 +535,9 @@ def _surface_index(primitive: ImportedMeshRoomPrimitive, role_or_index: str | in
 
 
 def _normalized_settings(settings: LightmapBakeSettings | None, resolution: int | None) -> LightmapBakeSettings:
-    candidate = (
-        copy.deepcopy(settings)
-        if settings is not None
-        else LightmapBakeSettings(bake_profile=DEFAULT_MAP_STUDIO_BAKE_PROFILE)
-    )
+    # No settings: the plain LightmapBakeSettings() (legacy).  Map Studio's controller picks the profile
+    # (DEFAULT_MAP_STUDIO_BAKE_PROFILE) and always passes settings.
+    candidate = copy.deepcopy(settings) if settings is not None else LightmapBakeSettings()
     if not isinstance(candidate, LightmapBakeSettings):
         raise TypeError("Map Studio lightmap settings must be LightmapBakeSettings.")
     if resolution is not None:

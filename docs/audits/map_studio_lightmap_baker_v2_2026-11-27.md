@@ -5,6 +5,15 @@ The Rootway method is the headless Cycles bake chain that lit a dressed, multi-r
 it with Ghost Studio's Map Studio baker (`core/workflow/map_studio_lightmap_apply.py` plus `core/lighting/*`) and lists
 what the new `rootway_v2` profile changes. The legacy profile is unchanged and stays selectable.
 
+Status: the director approved the A/B board on 2026-11-27. `rootway_v2` is the Map Studio default
+(`DEFAULT_MAP_STUDIO_BAKE_PROFILE`): the controller uses it when no profile is named, and the Environment tab's lightmap
+panel has a "Baker" choice (Rootway v2 / Legacy). A headless `apply_imported_surface_lightmap` call without settings
+still uses the legacy `LightmapBakeSettings()`.
+
+A/B (procedural room, 256 px, same UV2 and lights): legacy drew 38 of 236 thin wall faces black and left 60 of 484 wall
+triangles without a texel of their own. rootway_v2 drew none black and left 5 of 484 at its 512 px bake. It added
+bounce light, soft shadows and see-through card shadows, and baked in 2 to 3 s per surface on the GPU.
+
 | Topic | Legacy Map Studio baker | Rootway method | `rootway_v2` in Ghost |
 |---|---|---|---|
 | Lighting solve | CPU numpy, direct light only; `use_indirect_approximation` adds a flat `0.08 x diffuse`; shadows are one hard ray per texel (Python BVH, or Open3D when installed) | Cycles path tracing, direct + indirect diffuse (real bounce light), soft shadows from light size | Cycles bake through headless Blender (direct + indirect, soft shadows, coloured bounce from each surface's albedo); the old solver stays for `legacy` |

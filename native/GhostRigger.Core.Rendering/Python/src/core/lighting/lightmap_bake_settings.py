@@ -39,8 +39,10 @@ _LIGHTING_MODEL_ALIASES = {
 BAKE_PROFILE_LEGACY = "legacy"
 BAKE_PROFILE_ROOTWAY_V2 = "rootway_v2"
 BAKE_PROFILES = (BAKE_PROFILE_LEGACY, BAKE_PROFILE_ROOTWAY_V2)
-# The profile Map Studio uses when the caller names none.  It changes to rootway_v2 only after director approval.
-DEFAULT_MAP_STUDIO_BAKE_PROFILE = BAKE_PROFILE_LEGACY
+# The profile Map Studio's controller and lightmap panel use when the caller names none: rootway_v2 since the
+# director approved the 2026-11-27 A/B board.  Legacy stays selectable (bake_profile="legacy").  A headless
+# apply_imported_surface_lightmap call without settings still uses LightmapBakeSettings() (legacy).
+DEFAULT_MAP_STUDIO_BAKE_PROFILE = BAKE_PROFILE_ROOTWAY_V2
 _BAKE_PROFILE_ALIASES = {
     "legacy": BAKE_PROFILE_LEGACY,
     "ghost": BAKE_PROFILE_LEGACY,

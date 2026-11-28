@@ -98,6 +98,7 @@ def test_controller_bakes_applies_and_undoes_vanilla_shaped_tpc(tmp_path: Path) 
         resolution=64,
         include_world_ambient=True,
         use_shadows=True,
+        bake_profile="legacy",
     )
 
     assert result.ok is True
@@ -174,6 +175,7 @@ def test_lightmap_apply_rejects_collision_with_custom_project_texture(tmp_path: 
             surface_role_or_index="render",
             lightmap_resref="grlmtest_lm0",
             resolution=64,
+            bake_profile="legacy",
         )
     except ValueError as exc:
         assert "collides with existing project texture" in str(exc)
