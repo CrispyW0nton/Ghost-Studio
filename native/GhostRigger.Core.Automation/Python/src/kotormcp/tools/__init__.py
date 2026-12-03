@@ -58,7 +58,7 @@ Architecture note (Constantine, "Structured Design"):
   Refs           (6): kotor_list_references, kotor_find_referrers,
                       kotor_find_strref_referrers, kotor_describe_dlg,
                       kotor_describe_jrl, kotor_describe_resource_refs
-  Walkmesh       (1): kotor_walkmesh_validation_diagram
+  Walkmesh       (2): kotor_walkmesh_validation_diagram, kotor_jka_walk_readiness
   Archives       (2): kotor_list_archive, kotor_extract_resource
   DebugMaterials (16): material/texture/render assembly debug tools
   Retargeting    (4): ghostrigger_get_retarget_skeleton_info,
@@ -145,7 +145,7 @@ def _native_tools() -> List[Dict[str, Any]]:
         + resource.get_tools()            # 1  get_resource: universal accessor
         + quest.get_tools()               # 1  get_quest: composite quest inspector
         + refs.get_tools()                # 6  reference tracing (ported from upstream)
-        + walkmesh.get_tools()            # 1  walkmesh validation diagram
+        + walkmesh.get_tools()            # 2  walkmesh validation diagram + JKA walk readiness
         + archives.get_tools()            # 2  archive listing + extraction
         + debug_materials.get_tools()     # 13 debug materials/textures/assembly
         + retargeting.get_tools()         # 4  retargeting introspection/mapping/export
@@ -325,6 +325,8 @@ async def handle_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     # ── Walkmesh tools (v3.4 — ported from upstream KotorMCP) ────────────────
     if name == "kotor_walkmesh_validation_diagram":
         return await walkmesh.handle_walkmesh_validation_diagram(arguments)
+    if name == "kotor_jka_walk_readiness":
+        return await walkmesh.handle_jka_walk_readiness(arguments)
 
     # ── Archive tools (v3.4 — ported from upstream KotorMCP) ─────────────────
     if name == "kotor_list_archive":

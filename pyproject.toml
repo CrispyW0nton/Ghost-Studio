@@ -42,6 +42,7 @@ classifiers = [
 dependencies = [
     "Pillow>=10.0",
     "numpy>=2.0",
+    "shapely>=2.0",
     "imageio",
     "pygltflib>=1.15.0",
     "flask>=2.3.0",

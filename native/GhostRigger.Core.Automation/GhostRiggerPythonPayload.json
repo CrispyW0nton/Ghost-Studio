@@ -147,7 +147,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_INIT",
             "source_path": "src/kotormcp/tools/__init__.py",
             "packaged_path": "Python/src/kotormcp/tools/__init__.py",
-            "sha256": "65720f58265fa1077a8c46331c9af79547fe7268cda5e43a1633244e0d81e3d2"
+            "sha256": "cd4d995e5c49ee30b7b5d4ed1b178d6cd6ed5ec7058abb13ec88f9fa9334b3f5"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_ARCHIVES",
@@ -279,7 +279,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_WALKMESH",
             "source_path": "src/kotormcp/tools/walkmesh.py",
             "packaged_path": "Python/src/kotormcp/tools/walkmesh.py",
-            "sha256": "2386c71caad5942b83d94f3f5452c687af20f3a707461334b223e8773d0eef3e"
+            "sha256": "b0c81b457114885f446f5d898d7795e48cc9ea84e59ef8ac37350d4808ca85fb"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_UTILS_INIT",
