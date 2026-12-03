@@ -149,7 +149,7 @@ def _native_tools() -> List[Dict[str, Any]]:
         + archives.get_tools()            # 2  archive listing + extraction
         + debug_materials.get_tools()     # 13 debug materials/textures/assembly
         + retargeting.get_tools()         # 4  retargeting introspection/mapping/export
-        + creature_port.get_tools()       # 2  posed renders + creature-node insertion
+        + creature_port.get_tools()       # 3  posed renders, creature nodes, creature export
         + _model_pipeline_tools()         # 3  AGENTS.md backend validation aliases
     )
 
@@ -223,6 +223,8 @@ async def handle_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         return await creature_port.handle_render_model_posed(arguments)
     if name == "ghostrigger_insert_creature_nodes":
         return await creature_port.handle_insert_creature_nodes(arguments)
+    if name == "ghostrigger_export_creature_mdl":
+        return await creature_port.handle_export_creature_mdl(arguments)
     if name == "inspect_mdl":
         return json_content(
             ghostrigger_tools.inspect_mdl(arguments["game"], arguments["resref"]),
