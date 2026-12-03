@@ -750,6 +750,7 @@ class GLTFImporter:
             node_channels: Dict[Any, list] = defaultdict(list)
             for ch in (ganim.channels or []):
                 node_channels[ch.target.node].append(ch)
+            parent_scales = _parent_scale_map(gltf.nodes, _node_scale_from_object)
 
             for tgt_idx, channels in node_channels.items():
                 if tgt_idx is None:
@@ -766,8 +767,12 @@ class GLTFImporter:
                     times = [float(t) for t in times_raw]
                     anim_length = max(anim_length, max(times) if times else 0.0)
                     ctrl, values = _channel_to_controller(ch.target.path, values_raw)
+                    if ctrl == CTRL_POSITION:
+                        values = _position_keys_as_offsets(
+                            values, _node_trs_from_object(tnode)[0],
+                            parent_scales.get(int(tgt_idx), (1.0, 1.0, 1.0)))
                     if ctrl is not None:
-                        anim_mn.controllers.append({'type': ctrl, 'times': times, 'values': values})
+                        anim_mn.controllers.append(_controller(ctrl, times, values))
                 if anim_mn.controllers:
                     anim_nodes_map[tname] = anim_mn
 
@@ -992,6 +997,7 @@ class GLTFImporter:
                 tgt_node = tgt.get('node')
                 if tgt_node is not None:
                     node_channels[tgt_node].append(ch)
+            parent_scales = _parent_scale_map(gltf_nodes, _node_scale_from_mapping)
 
             for tgt_idx, chs in node_channels.items():
                 if tgt_idx >= len(gltf_nodes):
@@ -1012,8 +1018,12 @@ class GLTFImporter:
                     anim_length = max(anim_length, max(times) if times else 0.0)
                     path = ch.get('target', {}).get('path', '')
                     ctrl, values = _channel_to_controller(path, values_raw)
+                    if ctrl == CTRL_POSITION:
+                        values = _position_keys_as_offsets(
+                            values, _node_trs_from_mapping(tnode)[0],
+                            parent_scales.get(int(tgt_idx), (1.0, 1.0, 1.0)))
                     if ctrl is not None:
-                        anim_mn.controllers.append({'type': ctrl, 'times': times, 'values': values})
+                        anim_mn.controllers.append(_controller(ctrl, times, values))
                 if anim_mn.controllers:
                     anim_nodes_map[tname] = anim_mn
 
@@ -1354,6 +1364,51 @@ def _channel_to_controller(
     else:
         return None, []
     return ctrl, values
+
+
+# Key widths of the controllers a glTF channel becomes.  The MDL writer needs
+# them: without ``columns`` it used to keep only the first value of each key.
+_CONTROLLER_COLUMNS = {CTRL_POSITION: 3, CTRL_ORIENTATION: 4, CTRL_SCALE: 1}
+
+
+def _controller(ctrl: int, times: List[float], values: List[Any]) -> Dict[str, Any]:
+    """Build an animation controller dict with its explicit key width."""
+    return {'type': ctrl, 'columns': _CONTROLLER_COLUMNS[ctrl], 'times': times, 'values': values}
+
+
+def _parent_scale_map(nodes: List[Any], scale_fn) -> Dict[int, Tuple[float, float, float]]:
+    """Accumulated scale of each node's parents, as the importer folds it into positions."""
+    parent: Dict[int, int] = {}
+    for idx, node in enumerate(nodes):
+        children = getattr(node, "children", None)
+        if children is None and isinstance(node, dict):
+            children = node.get("children")
+        for child in list(children or []):
+            parent.setdefault(int(child), idx)
+    out: Dict[int, Tuple[float, float, float]] = {}
+    for idx in range(len(nodes)):
+        scale, seen, p = (1.0, 1.0, 1.0), {idx}, parent.get(idx)
+        while p is not None and p not in seen:
+            seen.add(p)
+            scale = _mul_scale(scale_fn(nodes[p]), scale)
+            p = parent.get(p)
+        out[idx] = scale
+    return out
+
+
+def _position_keys_as_offsets(
+    values: List[Any],
+    rest: Tuple[float, float, float],
+    parent_scale: Tuple[float, float, float],
+) -> List[Tuple[float, float, float]]:
+    """glTF translation keys are absolute local positions; KOTOR position keys
+    (and Ghost's AnimationEngine) are offsets added to the node's rest
+    position.  Subtract the rest translation, then scale like the rest
+    position itself (``_apply_scale_to_pos``)."""
+    return [
+        _apply_scale_to_pos(tuple(float(row[i]) - rest[i] for i in range(3)), parent_scale)
+        for row in values
+    ]
 
 
 def _fill_material_pygltflib(gltf, prim, mnode: ModelNode) -> None:
