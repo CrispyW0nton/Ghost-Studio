@@ -48,8 +48,8 @@ def draw(report, path: Path, title: str) -> None:
         ax.fill(*part.exterior.xy, color="#c8c8c8", lw=0)
         for hole in part.interiors:
             ax.fill(*hole.xy, color="white", lw=0)
-    for colour, key in (("red", "gaps"), ("orange", "slivers")):
-        for patch in g[key]:
+    for colour, key in (("red", "gaps"), ("orange", "slivers"), ("deepskyblue", "convex_corners")):
+        for patch in g.get(key, []):
             for q in getattr(patch, "geoms", [patch]):
                 ax.fill(*q.exterior.xy, color=colour, lw=0)
     for v in g["steep"]:
@@ -59,7 +59,7 @@ def draw(report, path: Path, title: str) -> None:
         if issue.code == "map.jka.walk.clearance" and "x" in d:
             ax.plot(d["x"], d["y"], marker="x", color="black" if issue.severity.value != "info" else "green", ms=12)
     ax.set_aspect("equal")
-    ax.set_title(f"{title}  JKA walk readiness  {report.verdict}\nred gap < hull  orange sliver  purple steep  x clearance", fontsize=14)
+    ax.set_title(f"{title}  JKA walk readiness  {report.verdict}\nred gap < hull  orange sliver  blue convex corner (INFO)  purple steep  x clearance", fontsize=14)
     fig.savefig(path, bbox_inches="tight")
     plt.close(fig)
 

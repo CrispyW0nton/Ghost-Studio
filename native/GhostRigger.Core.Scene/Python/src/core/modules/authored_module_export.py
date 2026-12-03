@@ -295,7 +295,8 @@ def _jka_walk_readiness_advisory(module_resref: str, resources: dict[tuple[str, 
     unmeasured = report.summary.get("unmeasured") or []
     message = (
         "JKA walk readiness (Kotor Academy JKA mode, advisory): "
-        f"{counts.get('gap', 0)} gaps and {counts.get('sliver', 0)} slivers narrower than the 0.89 m JA hull, "
+        f"{counts.get('gap', 0)} gaps and {counts.get('sliver', 0)} slivers (strict count {counts.get('sliver_strict', counts.get('sliver', 0))}) "
+        "narrower than the 0.89 m JA hull, "
         f"{counts.get('steep', 0)} walkable faces steeper than JA walks, {counts.get('step', 0)} seam steps over 0.5 m, "
         f"{counts.get('clearance', 0)} spawn / door points under 0.45 m clearance"
         + (f"; unmeasured: {'; '.join(unmeasured)}" if unmeasured else "")

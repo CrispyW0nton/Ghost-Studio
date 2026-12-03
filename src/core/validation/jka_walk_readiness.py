@@ -9,6 +9,14 @@ against the hull at authoring time, before any JA conversion. Criteria (fixed be
 * ``map.jka.walk.gap``     patches of closing(W) - W (disk of radius hull/2) deeper than 0.14 m (a 90 degree corner
                            fillet is 0.13 m) or elongated cracks (half-perimeter >= 1 m, area >= 0.05 m2); < 0.02 m2 ignored.
 * ``map.jka.walk.sliver``  patches of W - opening(W), same thresholds.
+                           Ruling (HQ, 3 Dec 2026). This criterion was changed AFTER the first measurements, so the strict
+                           count is always reported beside the ruled one. The disk model flags every plain right-angle outer
+                           corner of a walkmesh: a 90 degree corner leaves depth R(sqrt(2)-1) = 0.184 m and about 0.042 m2,
+                           above the 0.14 m threshold. A sliver that is one plain convex outer corner of W counts as INFO
+                           ``map.jka.walk.sliver_convex_corner``, with its measurement, when it has two straight legs along
+                           W's boundary, an opening angle >= 80 degrees and an area <= 0.05 m2. Every other sliver stays a
+                           finding. ``counts['sliver']`` is the ruled count; ``counts['sliver_strict']`` is the count under
+                           the original criterion.
 * ``map.jka.walk.steep``   walkable faces with normal z < 0.7 (steeper than JA can walk; stairs must be ramps).
 * ``map.jka.walk.step``    walkable perimeter edges coinciding in XY (1 cm) with another at more than 0.5 m height difference.
 * ``map.jka.walk.clearance`` IFO entry, GIT waypoints / creatures, door approaches (1 m either side on both door axes,
@@ -36,6 +44,8 @@ MIN_WALK_NORMAL_Z = 0.7
 CLEARANCE_M = 0.45
 DEPTH_M, CRACK_HALF_PERIMETER_M, CRACK_AREA_M2, MIN_AREA_M2 = 0.14, 1.0, 0.05, 0.02
 EXCEPTION_MATCH_M = 0.5
+CONVEX_CORNER_MIN_ANGLE_DEG, CONVEX_CORNER_MAX_AREA_M2 = 80.0, 0.05   # ruling, see the module docstring
+_ON_BOUNDARY_M, _LEG_STRAIGHT_M = 1e-4, 0.01
 _BWM_HEADER_SIZE = 136
 _WALKABLE_MATERIALS = frozenset({1, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 18, 30})
 _SOURCE = "map_studio.jka_walk_readiness"
@@ -65,6 +75,59 @@ class JkaWalkReadinessReport:
         return {"ready": self.ready, "verdict": dict(self.verdict), "summary": dict(self.summary),
                 "issues": [{"severity": issue.severity.value, "code": issue.code, "message": issue.message,
                             "details": issue.details, "fix_hint": issue.fix_hint} for issue in self.validation.issues]}
+
+
+def _cross(a, b) -> float:
+    return float(a[0] * b[1] - a[1] * b[0])
+
+
+def _convex_corner(patch, inner, ref_local) -> dict[str, Any] | None:
+    """Measure a sliver patch as one plain convex outer corner of W, or return None for any other shape.
+
+    The patch must be a simple polygon. Its ring holds one tip on W's boundary, the ring point farthest from
+    opening(W). On each side of the tip runs a straight leg along W's boundary: every leg vertex lies within 1 cm
+    of the tip-to-end line. The rest of the ring (the opening arc) lies inside W, and the patch lies inside the
+    wedge of the two legs. ``inner`` is W shrunk by 0.1 mm and prepared; ``ref_local`` is opening(W) near the patch.
+    """
+    import numpy as np
+    import shapely
+
+    if patch.geom_type != "Polygon" or len(patch.interiors) or ref_local.is_empty:
+        return None
+    ring = np.asarray(patch.exterior.coords)[:-1, :2]
+    n = len(ring)
+    pts = shapely.points(ring)
+    on_w = ~shapely.contains(inner, pts)
+    if n < 4 or on_w.all() or not on_w.any():
+        return None
+    tip = int(np.argmax(shapely.distance(ref_local, pts)))
+    if not on_w[tip]:
+        return None
+    ends, legs = [], []
+    for step in (1, -1):
+        j, run = tip, []
+        while True:
+            k = (j + step) % n
+            if k == tip or not on_w[k]:
+                break
+            run.append(k)
+            j = k
+        if not run:
+            return None
+        axis = ring[run[-1]] - ring[tip]
+        length = float(np.hypot(axis[0], axis[1]))
+        if length < 0.01 or any(abs(_cross(axis, ring[i] - ring[tip])) / length > _LEG_STRAIGHT_M for i in run[:-1]):
+            return None
+        ends.append(axis)
+        legs.append(length)
+    v1, v2 = ends
+    turn = _cross(v1, v2)
+    c = np.asarray(patch.centroid.coords[0])[:2] - ring[tip]
+    if turn == 0 or _cross(v1, c) * turn <= 0 or _cross(c, v2) * turn <= 0:
+        return None   # the patch is not inside the wedge of its legs: not a convex corner
+    angle = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(v1, v2)) / (legs[0] * legs[1])))))
+    return {"corner_x": round(float(ring[tip][0]), 3), "corner_y": round(float(ring[tip][1]), 3),
+            "opening_angle_deg": round(angle, 2), "leg_lengths_m": [round(legs[0], 3), round(legs[1], 3)]}
 
 
 def read_wok_faces(data: bytes) -> list[tuple[tuple[tuple[float, float, float], ...], int]]:
@@ -137,11 +200,14 @@ def validate_jka_walk_readiness(request: JkaWalkReadinessRequest) -> JkaWalkRead
         report.add(ValidationIssue(severity=sev, subsystem=ValidationSubsystem.MAP, code=code, message=message,
                                    details=dict(details or {}), fix_hint=hint, source=_SOURCE))
 
+    def accepted_exception(code, x, y):
+        return next((exc for exc in accepted if exc[0] == code and math.hypot(exc[1] - x, exc[2] - y) <= EXCEPTION_MATCH_M), None)
+
     def finding(code, message, x, y, details, hint):
-        for exc in accepted:
-            if exc[0] == code and math.hypot(exc[1] - x, exc[2] - y) <= EXCEPTION_MATCH_M:
-                add(code, f"accepted exception: {message}", ValidationSeverity.INFO, {**details, "reason": exc[3]})
-                return 0
+        exc = accepted_exception(code, x, y)
+        if exc is not None:
+            add(code, f"accepted exception: {message}", ValidationSeverity.INFO, {**details, "reason": exc[3]})
+            return 0
         add(code, message, details=details, hint=hint)
         return 1
 
@@ -207,8 +273,9 @@ def validate_jka_walk_readiness(request: JkaWalkReadinessRequest) -> JkaWalkRead
 
     closing = walk.buffer(RADIUS_M, quad_segs=16).buffer(-RADIUS_M, quad_segs=16)
     opening = walk.buffer(-RADIUS_M, quad_segs=16).buffer(RADIUS_M, quad_segs=16)
-    counts = {"gap": 0, "sliver": 0, "steep": 0, "step": 0, "clearance": 0}
-    found_gaps, found_slivers = [], []
+    counts = {"gap": 0, "sliver": 0, "sliver_convex_corner": 0, "steep": 0, "step": 0, "clearance": 0}
+    found_gaps, found_slivers, found_corners = [], [], []
+    inner = None
     for code, geom, ref, store, hint in (
         ("gap", closing.difference(walk), walk, found_gaps, "Close the gap in the walkmesh or widen it to at least the 0.89 m JA hull."),
         ("sliver", walk.difference(opening), opening, found_slivers, "Make the strip NonWalk or widen it to the 0.89 m JA hull; smooth jagged outlines."),
@@ -219,6 +286,20 @@ def validate_jka_walk_readiness(request: JkaWalkReadinessRequest) -> JkaWalkRead
                 c = patch.centroid
                 details = {"x": round(c.x, 2), "y": round(c.y, 2), "area_m2": round(patch.area, 3), "depth_m": round(d, 3),
                            "outline_wkt": shapely.to_wkt(patch, rounding_precision=2)}
+                if (code == "sliver" and patch.area <= CONVEX_CORNER_MAX_AREA_M2
+                        and accepted_exception("map.jka.walk.sliver", c.x, c.y) is None):
+                    if inner is None:
+                        inner = walk.buffer(-_ON_BOUNDARY_M)
+                        shapely.prepare(inner)
+                    corner = _convex_corner(patch, inner, ref.intersection(patch.buffer(1.0)))
+                    if corner is not None and corner["opening_angle_deg"] >= CONVEX_CORNER_MIN_ANGLE_DEG:
+                        found_corners.append(patch)
+                        counts["sliver_convex_corner"] += 1
+                        add("map.jka.walk.sliver_convex_corner",
+                            f"plain convex outer corner at ({corner['corner_x']:.2f}, {corner['corner_y']:.2f}), opening "
+                            f"{corner['opening_angle_deg']:.1f} deg, {patch.area:.3f} m2 sliver (INFO by ruling; in the strict sliver count)",
+                            ValidationSeverity.INFO, {**details, **corner})
+                        continue
                 store.append(patch)
                 counts[code] += finding(f"map.jka.walk.{code}", f"walkable {code} narrower than the JA hull at ({c.x:.2f}, {c.y:.2f}), "
                                         f"{patch.area:.2f} m2", c.x, c.y, details, hint)
@@ -257,6 +338,7 @@ def validate_jka_walk_readiness(request: JkaWalkReadinessRequest) -> JkaWalkRead
         add("map.jka.walk.clearance", f"door {tag} has no approach point on the walkmesh (1 m either side on both axes)",
             details={"tag": tag}, hint="Check the door position / bearing against the walkmesh.")
 
+    counts["sliver_strict"] = counts["sliver"] + counts["sliver_convex_corner"]
     out.summary = {"rooms_with_wok": len(woks), "faces": faces_total, "walkable_faces": len(tris), "walk_area_m2": round(walk.area, 2),
                    "walk_regions": len(getattr(walk, "geoms", [walk])), "xy_overlap_m2": round(overlap, 2),
                    "perimeter_edges": len(perimeter), "points_measured": len(points), "unmeasured": unmeasured,
@@ -266,7 +348,8 @@ def validate_jka_walk_readiness(request: JkaWalkReadinessRequest) -> JkaWalkRead
                    "clearance": "PASS" if counts["clearance"] == 0 and not unmeasured else "FAIL"}
     if unmeasured:
         out.verdict = {k: ("FAIL" if k == "clearance" or not tris else v) for k, v in out.verdict.items()}
-    out.geometry = {"walk": walk, "gaps": found_gaps, "slivers": found_slivers, "steep": [v for _, _, _, v in steep]}
+    out.geometry = {"walk": walk, "gaps": found_gaps, "slivers": found_slivers, "convex_corners": found_corners,
+                    "steep": [v for _, _, _, v in steep]}
     report.metadata["verdict"] = dict(out.verdict)
     report.metadata["summary"] = {k: v for k, v in out.summary.items() if k != "unmeasured"}
     return out

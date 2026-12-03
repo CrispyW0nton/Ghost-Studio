@@ -51,7 +51,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_VALIDATION_JKA_WALK_READINESS",
             "source_path": "src/core/validation/jka_walk_readiness.py",
             "packaged_path": "Python/src/core/validation/jka_walk_readiness.py",
-            "sha256": "9a0a4f1c887dd0aa26547ff51e8906110146c08847dcfb33b1bd50406f8ec99c"
+            "sha256": "33afefe69788d034b134389e4ad23e79f7b159160ec891a28433a8d3401040f9"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_VALIDATION_KOTOR_MODULE_ENGINE_CONTRACT",
