@@ -767,7 +767,7 @@ class GLTFImporter:
                     anim_length = max(anim_length, max(times) if times else 0.0)
                     ctrl, values = _channel_to_controller(ch.target.path, values_raw)
                     if ctrl is not None:
-                        anim_mn.controllers.append({'type': ctrl, 'times': times, 'values': values})
+                        anim_mn.controllers.append(_controller(ctrl, times, values))
                 if anim_mn.controllers:
                     anim_nodes_map[tname] = anim_mn
 
@@ -1013,7 +1013,7 @@ class GLTFImporter:
                     path = ch.get('target', {}).get('path', '')
                     ctrl, values = _channel_to_controller(path, values_raw)
                     if ctrl is not None:
-                        anim_mn.controllers.append({'type': ctrl, 'times': times, 'values': values})
+                        anim_mn.controllers.append(_controller(ctrl, times, values))
                 if anim_mn.controllers:
                     anim_nodes_map[tname] = anim_mn
 
@@ -1354,6 +1354,16 @@ def _channel_to_controller(
     else:
         return None, []
     return ctrl, values
+
+
+# Key widths of the controllers a glTF channel becomes.  The MDL writer needs
+# them: without ``columns`` it used to keep only the first value of each key.
+_CONTROLLER_COLUMNS = {CTRL_POSITION: 3, CTRL_ORIENTATION: 4, CTRL_SCALE: 1}
+
+
+def _controller(ctrl: int, times: List[float], values: List[Any]) -> Dict[str, Any]:
+    """Build an animation controller dict with its explicit key width."""
+    return {'type': ctrl, 'columns': _CONTROLLER_COLUMNS[ctrl], 'times': times, 'values': values}
 
 
 def _fill_material_pygltflib(gltf, prim, mnode: ModelNode) -> None:

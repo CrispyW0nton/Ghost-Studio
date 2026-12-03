@@ -1527,11 +1527,23 @@ class MDLBinaryWriter:
         is a three-float self-illumination colour.  A binary read therefore
         carries the authoritative column byte in ``binary_column_count``;
         replacing it with the generic type map corrupts the following rows.
+
+        A controller with neither ``binary_column_count`` nor ``columns``
+        (imported or synthetic keys) takes the width of its widest value row,
+        which is node-kind independent.  The old fallback of 1 kept only the
+        first value of each key, so position and orientation keys lost y, z
+        (and w).
         """
 
-        raw = int(ctrl.get('binary_column_count', ctrl.get('columns', 1)) or 1)
+        raw = ctrl.get('binary_column_count', ctrl.get('columns'))
+        if raw is None:
+            raw = max(
+                (len(row) if isinstance(row, (list, tuple)) else 1
+                 for row in (ctrl.get('values') or [])),
+                default=1,
+            )
         # Bit 0x10 belongs to Bezier payloads, handled before this helper.
-        return max(1, raw & 0x0F)
+        return max(1, int(raw or 1) & 0x0F)
 
     @staticmethod
     def _uses_compressed_orientation_payload(ctrl: Dict, rows: int) -> bool:
