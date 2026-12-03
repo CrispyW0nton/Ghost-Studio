@@ -110,7 +110,8 @@ def test_gltf_clip_keeps_every_key_value_through_mdl_write_and_reread() -> None:
     scale = _controller(reloaded, "cwalk", "Dummy01", CTRL_SCALE)
     for ctrl in (position, orientation, scale):
         assert [float(t) for t in ctrl["times"]] == pytest.approx(TIMES, abs=1e-6)
-    _assert_rows(position["values"], TRANSLATIONS)
+    # Position keys are offsets from the node's rest translation (TRANSLATIONS[0]).
+    _assert_rows(position["values"], [tuple(a - b for a, b in zip(row, TRANSLATIONS[0])) for row in TRANSLATIONS])
     _assert_rows(orientation["values"], ROTATIONS, quaternion=True)
     _assert_rows([row if isinstance(row, (list, tuple)) else [row] for row in scale["values"]],
                  [(s[0],) for s in SCALES])
