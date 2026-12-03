@@ -12,6 +12,7 @@ and only owns the binary parsing points GhostRigger must correct.
 
 from __future__ import annotations
 
+import inspect
 import math
 from types import FunctionType
 from typing import Any, Dict
@@ -268,6 +269,11 @@ class GhostRiggerNode(_iom._Node):  # type: ignore[attr-defined]
         if self.header.type_id & _iom.MDLNodeFlags.AABB and self.trimesh is not None:
             aabb_offset_raw = reader.read_int32()
             self.trimesh.offset_to_aabb = aabb_offset_raw if aabb_offset_raw > 0 else 0
+            owner = _ACTIVE_READERS.get(id(reader))
+            if owner is not None and getattr(owner, "_gr_skip_aabb", False) and not _BASE_ACCEPTS_SKIP_AABB:
+                # PyKotor 2.3.1 cannot skip AABB trees itself; with no tree
+                # offset its node loader leaves the walkmesh tree unread.
+                self.trimesh.offset_to_aabb = 0
 
         if self.trimesh is not None:
             self.trimesh.read_extra(reader)
@@ -352,11 +358,19 @@ _GHOSTRIGGER_LOAD_NODE = FunctionType(
 )
 
 
+# The pinned PyKotor (2.3.1) MDLBinaryReader has no ``skip_aabb`` argument;
+# passing it raised TypeError on every binary load through read_mdl_safe.
+_BASE_ACCEPTS_SKIP_AABB = "skip_aabb" in inspect.signature(_iom.MDLBinaryReader.__init__).parameters
+
+
 class GhostRiggerMDLBinaryReader(_iom.MDLBinaryReader):
     """MDLBinaryReader variant that owns GhostRigger's K2 binary fixes."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, skip_aabb: bool = False, **kwargs):
+        if _BASE_ACCEPTS_SKIP_AABB:
+            kwargs["skip_aabb"] = skip_aabb
         super().__init__(*args, **kwargs)
+        self._gr_skip_aabb = bool(skip_aabb)
         self._gr_bin_nodes: Dict[int, GhostRiggerNode] = {}
         self._gr_node_order_seen: set[int] = set()
 
