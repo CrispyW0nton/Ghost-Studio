@@ -9,6 +9,7 @@
 # ── Core rendering / image processing ───────────────────────────────────────
 Pillow>=10.0
 numpy>=2.0
+shapely>=2.0
 imageio
 PyOpenGL>=3.1.0
 PyOpenGL_accelerate>=3.1.0

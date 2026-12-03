@@ -269,6 +269,41 @@ class _ModuleState:
     walkmesh_connection_pairs: tuple[tuple[str, str], ...] = ()
 
 
+def _jka_walk_readiness_advisory(module_resref: str, resources: dict[tuple[str, str], bytes]) -> tuple[dict[str, Any], list[str]]:
+    """Kotor Academy JKA-mode walkmesh check on the final module (advisory: never blocks an export).
+
+    Set GHOSTRIGGER_JKA_WALK_CHECK=0 to skip it. See src/core/validation/jka_walk_readiness.py for the criteria.
+    """
+    import os
+
+    schema = "ghostrigger.jka_walk_readiness.v1"
+    if os.environ.get("GHOSTRIGGER_JKA_WALK_CHECK", "1").strip() == "0":
+        return {"schema": schema, "skipped": "GHOSTRIGGER_JKA_WALK_CHECK=0"}, []
+    try:
+        from src.core.validation.jka_walk_readiness import JkaWalkReadinessRequest, validate_jka_walk_readiness
+
+        report = validate_jka_walk_readiness(JkaWalkReadinessRequest(module_resref, resources))
+    except Exception as exc:
+        message = f"JKA walk readiness check could not run: {exc}"
+        return {"schema": schema, "error": str(exc)}, [message]
+    data = report.to_dict()
+    data["issue_count"] = len(data["issues"])
+    data["issues"] = data["issues"][:200]
+    if report.ready:
+        return data, []
+    counts = report.summary.get("counts", {})
+    unmeasured = report.summary.get("unmeasured") or []
+    message = (
+        "JKA walk readiness (Kotor Academy JKA mode, advisory): "
+        f"{counts.get('gap', 0)} gaps and {counts.get('sliver', 0)} slivers narrower than the 0.89 m JA hull, "
+        f"{counts.get('steep', 0)} walkable faces steeper than JA walks, {counts.get('step', 0)} seam steps over 0.5 m, "
+        f"{counts.get('clearance', 0)} spawn / door points under 0.45 m clearance"
+        + (f"; unmeasured: {'; '.join(unmeasured)}" if unmeasured else "")
+        + ". Details: metadata['jka_walk_readiness']."
+    )
+    return data, [message]
+
+
 def _repo_root_from_here() -> Path:
     path = Path(__file__).resolve()
     for parent in path.parents:
@@ -1065,6 +1100,13 @@ def _validate_final_authored_resource_map(
         engine_contract_metadata["blocking_issues"] = [message]
 
     build.metadata["engine_contract"] = engine_contract_metadata
+    jka_walk_metadata, jka_walk_warnings = _jka_walk_readiness_advisory(
+        build.module_root, {key: value.data for key, value in build.resources.items()}
+    )
+    build.metadata["jka_walk_readiness"] = jka_walk_metadata
+    for warning in jka_walk_warnings:
+        if warning not in build.warnings:
+            build.warnings.append(warning)
     audit = {
         "schema": "ghostrigger.map_studio_final_resource_map.v1",
         "game": game,

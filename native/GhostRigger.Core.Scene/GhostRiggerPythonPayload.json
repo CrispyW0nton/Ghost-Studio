@@ -129,7 +129,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_EXPORT",
             "source_path": "src/core/modules/authored_module_export.py",
             "packaged_path": "Python/src/core/modules/authored_module_export.py",
-            "sha256": "dea1a211b20d23260a8c27a356a9d320d42b9c925817931cecddc956a5f4923d"
+            "sha256": "45a41e121abf288ff76ba6c3b6493627ad5321222b5d32cdf27718d72127be1a"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_KMAP_BRIDGE",
@@ -633,7 +633,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MODULE_EDITOR_CONTROLLER",
             "source_path": "src/core/modules/module_editor_controller.py",
             "packaged_path": "Python/src/core/modules/module_editor_controller.py",
-            "sha256": "f90f7ca1b351600b66ef2e2f77d6eadc7db60f2d0c0c67fb79d2c45d65f8a91e"
+            "sha256": "1f8a5fb41dec698f354d9957f8f0e68bff3638722c241df81a54f8c5c23f6ebe"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MODULE_EDITOR_MODEL",

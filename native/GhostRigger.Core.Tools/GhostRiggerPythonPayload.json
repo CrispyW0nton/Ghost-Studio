@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Tools",
-    "file_count": 407,
+    "file_count": 410,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -276,6 +276,18 @@
             "sha256": "c01931e5f78c049642c866a485c9c7aec935281357a4dcb69853e87452f38eca"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_CYCLES_LIGHTMAP_BAKER",
+            "source_path": "src/core/lighting/cycles_lightmap_baker.py",
+            "packaged_path": "Python/src/core/lighting/cycles_lightmap_baker.py",
+            "sha256": "931ccd0a53cd5413d844eb78d9cdbe851673b9939a76f8e7dec7ab9a61b87ac1"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_CYCLES_LIGHTMAP_JOB_BLENDER",
+            "source_path": "src/core/lighting/cycles_lightmap_job_blender.py",
+            "packaged_path": "Python/src/core/lighting/cycles_lightmap_job_blender.py",
+            "sha256": "5404a1c5b24e73ad4931c76c358032c761bdbe648c2e296ebf761170e9667ae8"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_KOTOR_ENGINE_LIGHTING",
             "source_path": "src/core/lighting/kotor_engine_lighting.py",
             "packaged_path": "Python/src/core/lighting/kotor_engine_lighting.py",
@@ -345,7 +357,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_LIGHTMAP_BAKE_SETTINGS",
             "source_path": "src/core/lighting/lightmap_bake_settings.py",
             "packaged_path": "Python/src/core/lighting/lightmap_bake_settings.py",
-            "sha256": "c576334fa1e27cb58e075c35e986c16639e36bd959aff06ae3095ccd9f69a17d"
+            "sha256": "a5faab8f43e17958ec8fae2bb9c5dc84e9cbf6ffb57799e0efa25e1254c0c909"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_LIGHTMAP_BAKER",
@@ -406,6 +418,12 @@
             "source_path": "src/core/lighting/lightmap_rasterizer.py",
             "packaged_path": "Python/src/core/lighting/lightmap_rasterizer.py",
             "sha256": "ebe28de1c4ef0052136864334af634e05f8a637584129104c7266cbb03924014"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_LIGHTMAP_ROOTWAY",
+            "source_path": "src/core/lighting/lightmap_rootway.py",
+            "packaged_path": "Python/src/core/lighting/lightmap_rootway.py",
+            "sha256": "c0985d78b0caecb00cea8add36228ef80a9bf2fa846c21dbf7c6efec5588cd7b"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_LIGHTMAP_SAMPLER",
@@ -525,7 +543,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_EXPORT",
             "source_path": "src/core/modules/authored_module_export.py",
             "packaged_path": "Python/src/core/modules/authored_module_export.py",
-            "sha256": "dea1a211b20d23260a8c27a356a9d320d42b9c925817931cecddc956a5f4923d"
+            "sha256": "45a41e121abf288ff76ba6c3b6493627ad5321222b5d32cdf27718d72127be1a"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_KMAP_BRIDGE",
@@ -1023,7 +1041,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MODULE_EDITOR_CONTROLLER",
             "source_path": "src/core/modules/module_editor_controller.py",
             "packaged_path": "Python/src/core/modules/module_editor_controller.py",
-            "sha256": "f90f7ca1b351600b66ef2e2f77d6eadc7db60f2d0c0c67fb79d2c45d65f8a91e"
+            "sha256": "1f8a5fb41dec698f354d9957f8f0e68bff3638722c241df81a54f8c5c23f6ebe"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MODULE_EDITOR_MODEL",
@@ -1755,7 +1773,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_PANELS_MODULE_EDITOR_ENVIRONMENT_TAB",
             "source_path": "src/gui/panels/module_editor/environment_tab.py",
             "packaged_path": "Python/src/gui/panels/module_editor/environment_tab.py",
-            "sha256": "c7ec217a493d3d05efbbf714de0f9d2055c8874761dcddbc81124bf6ce41f082"
+            "sha256": "a76465a25fd450350b53189382711136a719bcb3c18ba8a8b2a314f32dcc87a1"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_PANELS_MODULE_EDITOR_EXPORT_PANEL",

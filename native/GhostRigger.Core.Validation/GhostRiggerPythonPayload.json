@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Validation",
-    "file_count": 12,
+    "file_count": 13,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -46,6 +46,12 @@
             "source_path": "src/core/validation/head_builder_preflight.py",
             "packaged_path": "Python/src/core/validation/head_builder_preflight.py",
             "sha256": "c9638e0d13760dc7a81d616382090cc9a7a6d3e7a4121333dae1ea70c5953f2d"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_VALIDATION_JKA_WALK_READINESS",
+            "source_path": "src/core/validation/jka_walk_readiness.py",
+            "packaged_path": "Python/src/core/validation/jka_walk_readiness.py",
+            "sha256": "9a0a4f1c887dd0aa26547ff51e8906110146c08847dcfb33b1bd50406f8ec99c"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_VALIDATION_KOTOR_MODULE_ENGINE_CONTRACT",
