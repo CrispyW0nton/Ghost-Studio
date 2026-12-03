@@ -84,7 +84,7 @@ from kotormcp.tools import (
     modules, game_test, kotor_input, kotor_live_log, kotor_dinput_hook,
     gffdata, decompile, resource, quest,
     refs, walkmesh, archives, retargeting, ghostrigger_tools,
-    legacy_ghostscripter,
+    legacy_ghostscripter, creature_port,
 )
 
 
@@ -149,6 +149,7 @@ def _native_tools() -> List[Dict[str, Any]]:
         + archives.get_tools()            # 2  archive listing + extraction
         + debug_materials.get_tools()     # 13 debug materials/textures/assembly
         + retargeting.get_tools()         # 4  retargeting introspection/mapping/export
+        + creature_port.get_tools()       # 2  posed renders + creature-node insertion
         + _model_pipeline_tools()         # 3  AGENTS.md backend validation aliases
     )
 
@@ -218,6 +219,10 @@ async def handle_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         return await ghostrigger.handle_validate_unity_import(arguments)
     if name == "ghostrigger_run_malak_unity_smoke":
         return await ghostrigger.handle_run_malak_unity_smoke(arguments)
+    if name == "ghostrigger_render_model_posed":
+        return await creature_port.handle_render_model_posed(arguments)
+    if name == "ghostrigger_insert_creature_nodes":
+        return await creature_port.handle_insert_creature_nodes(arguments)
     if name == "inspect_mdl":
         return json_content(
             ghostrigger_tools.inspect_mdl(arguments["game"], arguments["resref"]),
