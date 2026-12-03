@@ -543,7 +543,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_EXPORT",
             "source_path": "src/core/modules/authored_module_export.py",
             "packaged_path": "Python/src/core/modules/authored_module_export.py",
-            "sha256": "45a41e121abf288ff76ba6c3b6493627ad5321222b5d32cdf27718d72127be1a"
+            "sha256": "83d3b173e500e934a103980027265eeb587dfdae07425b63b4a185d26e1c9677"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_KMAP_BRIDGE",
