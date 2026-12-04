@@ -129,7 +129,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_EXPORT_GLTF_IMPORTER",
             "source_path": "src/core/export/gltf_importer.py",
             "packaged_path": "Python/src/core/export/gltf_importer.py",
-            "sha256": "bc6b32b36c9b66bb11d26d55ce340eb5ba262b5fb9e589809e5bfeb531e99ee9"
+            "sha256": "2ea3e689caabd79ed13bc9e8d5b0d036624b3158976f424158962c7764dac31e"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_EXPORT_UNITY_IMPORT_VALIDATOR",
@@ -537,7 +537,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_IMPORTED_MESH",
             "source_path": "src/core/modules/authored_imported_mesh.py",
             "packaged_path": "Python/src/core/modules/authored_imported_mesh.py",
-            "sha256": "4d0c97398e26cf3c1ef6c91257af584a11fda23c3b764e531213d70540d31589"
+            "sha256": "20319fffb57705f55d8dcad14fe7f4ef903a6f996e7d4a5e3f5118a8b0d7fa7d"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_EXPORT",
@@ -765,7 +765,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_IMPORTED_MESH_PARTITION",
             "source_path": "src/core/modules/imported_mesh_partition.py",
             "packaged_path": "Python/src/core/modules/imported_mesh_partition.py",
-            "sha256": "3407a376a655ebbe25b229be6c4a2602639dabdc1626584c95ada1a1ab0853e1"
+            "sha256": "caaab9da29f35497e501cfcb84a749d6cb288c55a101cc2a3d792db15c07ad15"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MAP_STUDIO_BASE_GAME_CONTRACT",

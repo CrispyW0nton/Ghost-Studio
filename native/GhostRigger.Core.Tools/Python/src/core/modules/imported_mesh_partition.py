@@ -1,9 +1,10 @@
-"""Split imported room surfaces that are past the engine's per-node vertex bound.
+"""Split imported room surfaces that are past the engine's per-node vertex or triangle bound.
 
 KOTOR mesh nodes index vertices with 16-bit values, and reverse engineering of swkotor2.exe found signed consumers:
 a render node past 32,767 exported vertices is a crash hazard even though the file format could hold 65,535
-(Dathomir TE01 technical evaluation, 2026-11-17). ``MDL_MAX_VERTICES_PER_SURFACE`` is that hard bound; this module
-does the split that the validator asks for.
+(Dathomir TE01 technical evaluation, 2026-11-17). ``MDL_MAX_VERTICES_PER_SURFACE`` is that hard bound. Triangles are
+bound too: MDL face adjacency is signed 16-bit, so ``MDL_MAX_TRIANGLES_PER_SURFACE`` is 32,767 (Kaigen fixture F2,
+2026-11-27). This module does the split that the validator asks for, by both counts.
 
 Splitting never cuts a triangle and never moves a vertex. A surface is divided into compact groups of its own
 triangles (median cuts along the longest axis), and each group keeps copies of the vertices it uses, with every
@@ -21,6 +22,7 @@ from dataclasses import replace
 import numpy as np
 
 from .authored_imported_mesh import (
+    MDL_MAX_TRIANGLES_PER_SURFACE,
     MDL_MAX_VERTICES_PER_SURFACE,
     ImportedMeshRoomPrimitive,
     ImportedMeshSurface,
@@ -30,13 +32,15 @@ from .authored_imported_mesh import (
 MDL_VERTEX_TARGET_PER_SURFACE = 30000
 
 
-def _groups(vertices: np.ndarray, faces: np.ndarray, max_vertices: int) -> list[tuple[np.ndarray, np.ndarray]]:
+def _groups(
+    vertices: np.ndarray, faces: np.ndarray, max_vertices: int, max_triangles: int = MDL_MAX_TRIANGLES_PER_SURFACE
+) -> list[tuple[np.ndarray, np.ndarray]]:
     centers = vertices[faces].mean(axis=1)
     done, stack = [], [np.arange(len(faces))]
     while stack:
         index = stack.pop()
         used = np.unique(faces[index])
-        if len(used) <= max_vertices:
+        if len(used) <= max_vertices and len(index) <= max_triangles:
             done.append((index, used))
             continue
         if len(index) < 2:
@@ -52,13 +56,19 @@ def _groups(vertices: np.ndarray, faces: np.ndarray, max_vertices: int) -> list[
 
 
 def split_imported_mesh_surface(
-    surface: ImportedMeshSurface, *, max_vertices: int = MDL_VERTEX_TARGET_PER_SURFACE
+    surface: ImportedMeshSurface,
+    *,
+    max_vertices: int = MDL_VERTEX_TARGET_PER_SURFACE,
+    max_triangles: int = MDL_MAX_TRIANGLES_PER_SURFACE,
 ) -> tuple[ImportedMeshSurface, ...]:
-    """Return the surface unchanged if it fits, else compact pieces of at most ``max_vertices`` vertices each."""
+    """Return the surface unchanged if it fits, else compact pieces of at most ``max_vertices`` vertices and
+    ``max_triangles`` triangles each."""
     if not 3 <= max_vertices <= MDL_MAX_VERTICES_PER_SURFACE:
         raise ValueError(f"max_vertices must be between 3 and {MDL_MAX_VERTICES_PER_SURFACE}.")
+    if not 1 <= max_triangles <= MDL_MAX_TRIANGLES_PER_SURFACE:
+        raise ValueError(f"max_triangles must be between 1 and {MDL_MAX_TRIANGLES_PER_SURFACE}.")
     count = len(surface.vertices)
-    if count <= max_vertices:
+    if count <= max_vertices and len(surface.faces) <= max_triangles:
         return (surface,)
     vertices = np.asarray(surface.vertices, dtype=float)
     faces = np.asarray(surface.faces, dtype=np.int64)
@@ -69,7 +79,7 @@ def split_imported_mesh_surface(
         return tuple(channel[int(i)] for i in used) if len(channel) == count else channel
 
     pieces = []
-    for number, (index, used) in enumerate(_groups(vertices, faces, max_vertices)):
+    for number, (index, used) in enumerate(_groups(vertices, faces, max_vertices, max_triangles)):
         remap = np.full(count, -1, dtype=np.int64)
         remap[used] = np.arange(len(used))
         local = remap[faces[index]]
@@ -90,28 +100,35 @@ def split_imported_mesh_surface(
 
 
 def split_oversized_imported_mesh_surfaces(
-    primitive: ImportedMeshRoomPrimitive, *, max_vertices: int = MDL_VERTEX_TARGET_PER_SURFACE
+    primitive: ImportedMeshRoomPrimitive,
+    *,
+    max_vertices: int = MDL_VERTEX_TARGET_PER_SURFACE,
+    max_triangles: int = MDL_MAX_TRIANGLES_PER_SURFACE,
 ) -> ImportedMeshRoomPrimitive:
-    """Split every surface of a room that is past ``max_vertices``. Unsplit surfaces keep their index."""
+    """Split every surface of a room that is past ``max_vertices`` or ``max_triangles``. Unsplit surfaces keep their index."""
     kept, extra = [], []
     for surface in primitive.surfaces:
-        pieces = split_imported_mesh_surface(surface, max_vertices=max_vertices)
+        pieces = split_imported_mesh_surface(surface, max_vertices=max_vertices, max_triangles=max_triangles)
         kept.append(pieces[0])
         extra.extend(pieces[1:])
     if not extra:
         return primitive
-    metadata = {**primitive.metadata, "vertex_bound_split": {"max_vertices": max_vertices, "added_surfaces": len(extra)}}
+    metadata = {**primitive.metadata, "vertex_bound_split": {"max_vertices": max_vertices, "max_triangles": max_triangles, "added_surfaces": len(extra)}}
     return replace(primitive, surfaces=tuple(kept) + tuple(extra), metadata=metadata)
 
 
 def oversized_imported_mesh_surfaces(
-    primitive: ImportedMeshRoomPrimitive, *, max_vertices: int = MDL_MAX_VERTICES_PER_SURFACE
-) -> tuple[tuple[int, str, int], ...]:
-    """(index, name, vertex count) of every surface past ``max_vertices``; empty when the room is safe to export."""
+    primitive: ImportedMeshRoomPrimitive,
+    *,
+    max_vertices: int = MDL_MAX_VERTICES_PER_SURFACE,
+    max_triangles: int = MDL_MAX_TRIANGLES_PER_SURFACE,
+) -> tuple[tuple[int, str, int, int], ...]:
+    """(index, name, vertex count, triangle count) of every surface past ``max_vertices`` or ``max_triangles``;
+    empty when the room is safe to export."""
     return tuple(
-        (index, surface.name, len(surface.vertices))
+        (index, surface.name, len(surface.vertices), len(surface.faces))
         for index, surface in enumerate(primitive.surfaces)
-        if len(surface.vertices) > max_vertices
+        if len(surface.vertices) > max_vertices or len(surface.faces) > max_triangles
     )
 
 
