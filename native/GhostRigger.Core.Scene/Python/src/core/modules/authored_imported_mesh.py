@@ -489,6 +489,10 @@ def imported_mesh_surface_index_for_role(primitive: ImportedMeshRoomPrimitive, r
 #: vertices a render node is a crash hazard although the file could hold 65,535 (Dathomir TE01, 2026-11-17).
 #: imported_mesh_partition.split_oversized_imported_mesh_surfaces does the split.
 MDL_MAX_VERTICES_PER_SURFACE = 32767
+#: Each MDL face stores its 3 adjacent-face indices as signed 16-bit values, so a mesh node holds at most 32,767
+#: triangles; KotorBlender 4.0.9 raises OverflowError above it (Kaigen fixture F2, 2026-11-27). A dense surface reaches
+#: this near 16k vertices, long before the vertex bound. UV seams never add triangles, so no headroom is needed.
+MDL_MAX_TRIANGLES_PER_SURFACE = 32767
 #: Vanilla KOTOR rooms run low thousands of triangles; warn well before the
 #: engine starts struggling with area geometry.
 ROOM_TRIANGLE_WARNING_BUDGET = 15000
@@ -524,6 +528,11 @@ def validate_imported_mesh_room_primitive(primitive: ImportedMeshRoomPrimitive) 
             blocking.append(
                 f"Imported room {primitive.room_resref} surface {role} has {vertex_count} vertices,"
                 f" past the MDL u16 index limit ({MDL_MAX_VERTICES_PER_SURFACE}); split the surface (imported_mesh_partition)."
+            )
+        if len(surface.faces) > MDL_MAX_TRIANGLES_PER_SURFACE:
+            blocking.append(
+                f"Imported room {primitive.room_resref} surface {role} has {len(surface.faces)} triangles,"
+                f" past the MDL i16 face-adjacency limit ({MDL_MAX_TRIANGLES_PER_SURFACE}); split the surface (imported_mesh_partition)."
             )
         for face in surface.faces:
             if min(face) < 0 or max(face) >= vertex_count:
@@ -7528,6 +7537,7 @@ __all__ = [
     "IMPORTED_MESH_PRIMITIVE_KIND",
     "LOGICAL_QUAD_PROVENANCE_KEY",
     "LOGICAL_QUAD_PROVENANCE_VERSION",
+    "MDL_MAX_TRIANGLES_PER_SURFACE",
     "MDL_MAX_VERTICES_PER_SURFACE",
     "ROOM_TRIANGLE_WARNING_BUDGET",
     "SOURCE_RUNTIME_GRAPH_STATIC_REBUILD_POLICY",
