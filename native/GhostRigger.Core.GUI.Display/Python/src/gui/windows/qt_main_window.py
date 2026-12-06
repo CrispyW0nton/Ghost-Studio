@@ -590,6 +590,8 @@ class QtGhostRiggerMainWindow(
                 "odyssey_gui_editor": self._open_gui_editor_window,
                 "particle_editor": self._open_particle_editor_window,
                 "particles": self._open_particle_editor_window,
+                "facial_mocap_lip": self._open_facial_mocap_lip_window,
+                "facial_mocap": self._open_facial_mocap_lip_window,
                 "placeable_builder": self._open_placeable_builder_window,
                 "placeables": self._open_placeable_builder_window,
                 "settings": self._open_settings_dialog,

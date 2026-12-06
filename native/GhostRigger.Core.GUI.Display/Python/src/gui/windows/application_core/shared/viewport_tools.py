@@ -1275,6 +1275,23 @@ class ViewportToolsMixin:
         window.raise_()
         window.activateWindow()
 
+    def _open_facial_mocap_lip_window(self):
+        """Lazily open the Facial MOCAP and LIP module window."""
+
+        window = getattr(self, "facial_mocap_lip_window", None)
+        if window is None:
+            from src.gui.qt_lib.windows.qt_facial_mocap_lip import QtFacialMocapLipWindow
+
+            window = QtFacialMocapLipWindow(
+                self,
+                settings_data=getattr(self, "settings_data", {}) or {},
+                app_root=Path(getattr(self, "app_root", Path.cwd())),
+            )
+            self.facial_mocap_lip_window = window
+        window.show()
+        window.raise_()
+        window.activateWindow()
+
     def _open_particle_editor_window(self):
         """Lazily open the emitter particle editing workspace."""
 

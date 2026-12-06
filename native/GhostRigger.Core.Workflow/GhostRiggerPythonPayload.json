@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Workflow",
-    "file_count": 160,
+    "file_count": 165,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -534,6 +534,36 @@
             "sha256": "edf8d66de5847dd97fe2900fe2522ee4c2a959d03ac115596004ac96bc83b3f9"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_CORE_FACIAL_MOCAP_INIT",
+            "source_path": "src/core/facial_mocap/__init__.py",
+            "packaged_path": "Python/src/core/facial_mocap/__init__.py",
+            "sha256": "3f1ec509e02aa53a32c7f05d0ccfb60e19d09776abf50e61074c661c154edcdd"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_FACIAL_MOCAP_CAPTURE_WORKER",
+            "source_path": "src/core/facial_mocap/capture_worker.py",
+            "packaged_path": "Python/src/core/facial_mocap/capture_worker.py",
+            "sha256": "062202a401188fbab2dc7fb31e264d84090e47ebdcc1b20b298625a2d7dd744c"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_FACIAL_MOCAP_LINE_INDEX",
+            "source_path": "src/core/facial_mocap/line_index.py",
+            "packaged_path": "Python/src/core/facial_mocap/line_index.py",
+            "sha256": "4882806b8aa10ad9ddf54286c3d9cf303af5b2cae441547a089a5828482bf1a0"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_FACIAL_MOCAP_LIVE_HEAD",
+            "source_path": "src/core/facial_mocap/live_head.py",
+            "packaged_path": "Python/src/core/facial_mocap/live_head.py",
+            "sha256": "954bf7d4930890a88103e1e1dc885b7925fcc365b1d578cb7029d6984fa881b8"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_FACIAL_MOCAP_TAKES",
+            "source_path": "src/core/facial_mocap/takes.py",
+            "packaged_path": "Python/src/core/facial_mocap/takes.py",
+            "sha256": "946446b830de47135e450b01e5bc0a7cec1aa624feaa75baacad842405601602"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_CORE_RETARGETING_INIT",
             "source_path": "src/core/retargeting/__init__.py",
             "packaged_path": "Python/src/core/retargeting/__init__.py",
@@ -933,7 +963,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_WORKFLOW_MAP_STUDIO_LIGHTMAP_APPLY",
             "source_path": "src/core/workflow/map_studio_lightmap_apply.py",
             "packaged_path": "Python/src/core/workflow/map_studio_lightmap_apply.py",
-            "sha256": "4de914165a4ef51145b3b9af26d3eb48a3ab35bf07ff41a87efd81c329fcfa49"
+            "sha256": "b9a99a3ba46719c6a44e84798b0be74e09898a1cabe676d214b27b2e92ba9a23"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_WORKFLOW_PARTICLE_PLACEABLE_EXPORT",
