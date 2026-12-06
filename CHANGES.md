@@ -1,5 +1,39 @@
 # Changes
 
+## 2026-12-06 - Facial MOCAP and LIP module
+
+- Owner: Claude (director: "Build it as its own icon/module called \"Facial MOCAP and LIP\"").
+- New module window (Tools menu and command strip icon `facial_mocap_lip`): `src/gui/windows/qt_facial_mocap_lip.py`.
+- Line Library (`src/core/facial_mocap/line_index.py`): read-only scan of a K1/K2 install (TLK, every module DLG with
+  `.mod` replacing its RIM/ERF set, Override and chitin DLGs, StreamWaves + StreamVoice, `lips/*.mod` + Override LIPs)
+  into a SQLite FTS5 index (module data in `Documents/GhostStudio/FacialMocapLip` unless `facial_mocap_root` is set);
+  search by text, speaker, dialog or voice resref; "Voiced only" / "Missing LIP" filters.
+- Capture Booth: webcam + microphone recorded to MP4 through QtMultimedia; count-in (neutral face), the voice line
+  plays, recording stops at its end. `take.json` stores the voice start on the recorder clock for sync.
+- Face extraction (`src/core/facial_mocap/capture_worker.py`) runs MediaPipe Face Landmarker in a separate Python that
+  has `mediapipe` + `opencv` (Detect finds it) and writes 52 ARKit-style scores, head matrix and times per frame.
+- Draft LIP (`src/core/facial_mocap/takes.py`): count-in median as the neutral baseline, then the existing
+  `arkit_to_kotor_weights` / `best_kotor_viseme` per frame, short shapes merged, written as KOTOR LIP V1.0. It is a
+  webcam draft; audio alignment of the real voice line remains the better source for final mouth timing.
+- Live head (director: "render the head model we are working on live while the mocap is happening"): the booth shows
+  a Ghost viewport beside the camera with a head loaded by resref or taken from the main window. Camera frames
+  (384 px wide, one in flight) stream to `capture_worker.py --live`; `src/core/facial_mocap/live_head.py` turns each
+  answer into a native AnimPose: mouth from the head's own talk poses (strongest LIP shape blended in by mouth
+  movement), head rotation relative to the calibrated neutral on `Hturn_g` (MediaPipe +x left/+y up/+z forward mapped
+  to KOTOR -X/+Z/+Y, clamped to 45 degrees), and optional brow bones, eyelids and eye look. Neutral calibrates when a
+  head loads, on "Set neutral" and during every count-in.
+- Video mocap (director: "Can you also allow it to mocap videos?"): "Import video…" copies any face video in as a
+  take for the selected line (asking where the voice line starts in it) or as a standalone video take, then runs the
+  same MediaPipe extraction and LIP draft. "Play take on head" plays any take in the camera pane and drives the head
+  from its frames live; imported videos learn their own neutral from the opening frames.
+- Verification: K1 index built in 18 s (43,960 lines, 15,331 with a voice file, 15,126 with a LIP); window opened
+  offscreen, searched, decoded a K1 voice line and listed the webcam and microphones; worker ran MediaPipe on a
+  synthetic clip; LIP draft from a fabricated capture gave NEUTRAL/AH/OOH/MPB at the expected times. Live: the worker
+  answered streamed frames; a fabricated 20 degree turn to the subject's left gave Hturn_g (0, 0, 0.174, 0.985) as
+  expected, jaw opened from the K1 pmhc01 talk pose, brow rose 4 mm, lid closed 36 degrees; window loaded pmhc01 into
+  its viewport offscreen and applied live poses without errors. Not yet done: a real face in front of the camera, a
+  look at the rendered head, a real recorded take, a K2 index build, a native (DLL payload) build.
+
 ## 2026-11-24 - Release 5.3.0: bundled Python, no install step
 
 - Owner: Claude (director: "Keep working on the bundled ghost studio release until it is finished").

@@ -48,6 +48,7 @@ MAIN_ACTION_ICON_KEYS: dict[str, str] = {
     "gui_editor": "gui_editor",
     "placeable_builder": "placeable_builder",
     "particle_editor": "particle_editor",
+    "facial_mocap_lip": "facial_mocap_lip",
     "scripting_dialogue_studio": "scripting_dialogue_studio",
     "module_editor": "module_editor",
     "rigging": "rigging",
@@ -66,6 +67,7 @@ MAIN_COMMAND_STRIP_ICON_KEYS: dict[str, str] = {
     "gui_editor": "gui_editor",
     "placeable_builder": "placeable_builder",
     "particle_editor": "particle_editor",
+    "facial_mocap_lip": "facial_mocap_lip",
     "scripting_dialogue_studio": "scripting_dialogue_studio",
     "module_editor": "module_editor",
     "content_browser": "content_browser",
@@ -304,6 +306,13 @@ class WindowChromeMixin:
             "Edit KOTOR emitter particle systems live and browse every retail emitter as a reusable template"
         )
         self.particle_editor_action.triggered.connect(self._open_particle_editor_window)
+        self.facial_mocap_lip_action = QtGui.QAction(
+            self._icon(MAIN_ACTION_ICON_KEYS["facial_mocap_lip"]), "Open Facial MOCAP and LIP...", self
+        )
+        self.facial_mocap_lip_action.setStatusTip(
+            "Search every K1/K2 dialogue line, perform it to the webcam while the voice plays, and draft LIP files"
+        )
+        self.facial_mocap_lip_action.triggered.connect(self._open_facial_mocap_lip_window)
         self.scripting_dialogue_studio_action = QtGui.QAction(
             self._icon(MAIN_ACTION_ICON_KEYS["scripting_dialogue_studio"]),
             "Open Scripting Suite...",
@@ -523,6 +532,7 @@ class WindowChromeMixin:
         tools_menu.addAction(self.gui_editor_action)
         tools_menu.addAction(self.placeable_builder_action)
         tools_menu.addAction(self.particle_editor_action)
+        tools_menu.addAction(self.facial_mocap_lip_action)
         tools_menu.addAction(self.scripting_dialogue_studio_action)
         tools_menu.addAction(self.stock_module_editor_action)
         tools_menu.addAction(self.rig_window_action)
@@ -873,6 +883,14 @@ class WindowChromeMixin:
             "Open the Particle Editor: live emitter editing plus the K1/K2 retail emitter template library"
         )
         layout.addWidget(particle_editor_button)
+        facial_mocap_button = self._tool_button(
+            "Facial MOCAP and LIP", self.facial_mocap_lip_action, MAIN_COMMAND_STRIP_ICON_KEYS["facial_mocap_lip"]
+        )
+        facial_mocap_button.setObjectName("CommandStripFacialMocapLipButton")
+        facial_mocap_button.setToolTip(
+            "Open Facial MOCAP and LIP: dialogue line library, webcam capture booth and LIP drafts"
+        )
+        layout.addWidget(facial_mocap_button)
         scripting_studio_button = self._tool_button(
             "Scripting Suite",
             self.scripting_dialogue_studio_action,

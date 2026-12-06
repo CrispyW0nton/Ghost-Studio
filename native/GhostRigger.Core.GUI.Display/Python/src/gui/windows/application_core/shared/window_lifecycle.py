@@ -188,6 +188,8 @@ class WindowLifecycleMixin:
             self._open_stock_module_editor_window()
         elif key == "particle_editor":
             self._open_particle_editor_window()
+        elif key == "facial_mocap_lip":
+            self._open_facial_mocap_lip_window()
         elif key == "scripting":
             self._open_scripting_dialogue_studio_window()
         elif key == "gui_editor":
