@@ -17,12 +17,12 @@ class UnrealPipelinePanel(QtWidgets.QWidget):
         self.project_directory = None
         self.future = None
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="unreal-playtest")
-        self.layout = QtWidgets.QVBoxLayout(self)
+        self._panel_layout = QtWidgets.QVBoxLayout(self)
         title = QtWidgets.QLabel("Unreal → KOTOR II", self)
-        self.layout.addWidget(title)
+        self._panel_layout.addWidget(title)
         intro = QtWidgets.QLabel("Send a saved level from Unreal, review its conversion, then build and playtest your editable Ghost map.", self)
         intro.setWordWrap(True)
-        self.layout.addWidget(intro)
+        self._panel_layout.addWidget(intro)
         self.connect_button = self._button("Connect an Unreal project…", self._connect_editor)
         source_group = QtWidgets.QGroupBox("1 · Source and conversion", self)
         source_layout = QtWidgets.QVBoxLayout(source_group)
@@ -41,7 +41,7 @@ class UnrealPipelinePanel(QtWidgets.QWidget):
         policy = QtWidgets.QPushButton("Import with saved conversion settings…", self)
         policy.clicked.connect(self._import_policy)
         source_layout.addWidget(policy)
-        self.layout.addWidget(source_group)
+        self._panel_layout.addWidget(source_group)
         build_group = QtWidgets.QGroupBox("2 · Build and validate", self)
         build_layout = QtWidgets.QVBoxLayout(build_group)
         self.build_button = QtWidgets.QPushButton("Build current map", self)
@@ -66,7 +66,7 @@ class UnrealPipelinePanel(QtWidgets.QWidget):
         output = QtWidgets.QPushButton("Open build and recovery folder", self)
         output.clicked.connect(self._open_output)
         build_layout.addWidget(output)
-        self.layout.addWidget(build_group)
+        self._panel_layout.addWidget(build_group)
         play_group = QtWidgets.QGroupBox("3 · Install and playtest", self)
         play_layout = QtWidgets.QVBoxLayout(play_group)
         self.profile_fields = {}
@@ -115,8 +115,8 @@ class UnrealPipelinePanel(QtWidgets.QWidget):
         self.record_button = QtWidgets.QPushButton("Record observed playtest results", self)
         self.record_button.clicked.connect(self._record)
         play_layout.addWidget(self.record_button)
-        self.layout.addWidget(play_group)
-        self.layout.addStretch()
+        self._panel_layout.addWidget(play_group)
+        self._panel_layout.addStretch()
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(500)
         self.timer.timeout.connect(self._tick)
@@ -128,13 +128,13 @@ class UnrealPipelinePanel(QtWidgets.QWidget):
     def _button(self, text, callback):
         button = QtWidgets.QPushButton(text, self)
         button.clicked.connect(callback)
-        self.layout.addWidget(button)
+        self._panel_layout.addWidget(button)
         return button
 
     def apply_ghost_layout(self, layout):
         spacing = layout.spacing_value("panel_spacing", 8)
-        self.layout.setSpacing(spacing)
-        self.layout.setContentsMargins(spacing, spacing, spacing, spacing)
+        self._panel_layout.setSpacing(spacing)
+        self._panel_layout.setContentsMargins(spacing, spacing, spacing, spacing)
 
     def _error(self, error):
         QtWidgets.QMessageBox.warning(self, "Unreal pipeline needs attention", str(error))

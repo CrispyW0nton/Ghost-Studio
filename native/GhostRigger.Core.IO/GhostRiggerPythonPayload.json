@@ -57,7 +57,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_EXPORT_GLTF_IMPORTER",
             "source_path": "src/core/export/gltf_importer.py",
             "packaged_path": "Python/src/core/export/gltf_importer.py",
-            "sha256": "bc6b32b36c9b66bb11d26d55ce340eb5ba262b5fb9e589809e5bfeb531e99ee9"
+            "sha256": "2ea3e689caabd79ed13bc9e8d5b0d036624b3158976f424158962c7764dac31e"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_EXPORT_KOTOR_FBX_MANIFEST",
@@ -93,7 +93,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MDL_GHOSTRIGGER_MDL_READER",
             "source_path": "src/core/mdl/ghostrigger_mdl_reader.py",
             "packaged_path": "Python/src/core/mdl/ghostrigger_mdl_reader.py",
-            "sha256": "eae3126f5039375641ca0c3e689ffcef6212809cefaa815a2fb347c296dc719c"
+            "sha256": "0a3f2f6479a630111a6db2098f3bec7ee50d5ccaa28736ebf743f6b62019c75e"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MDL_MDL_PARSER",
@@ -117,7 +117,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MDL_MDL_WRITER",
             "source_path": "src/core/mdl/mdl_writer.py",
             "packaged_path": "Python/src/core/mdl/mdl_writer.py",
-            "sha256": "e6218ef2b69a62091f576c3d4c399f2adf2a65de133693d8064f5b9729178847"
+            "sha256": "0f8a66f7d117aa6c84c21cb4b22631a2fe0b0e0d3a2dbb7545e06cb6e44450db"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MDL_MESH_CHANNEL_PATCH",

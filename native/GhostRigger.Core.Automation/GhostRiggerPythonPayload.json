@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Automation",
-    "file_count": 51,
+    "file_count": 52,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -147,13 +147,19 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_INIT",
             "source_path": "src/kotormcp/tools/__init__.py",
             "packaged_path": "Python/src/kotormcp/tools/__init__.py",
-            "sha256": "cd4d995e5c49ee30b7b5d4ed1b178d6cd6ed5ec7058abb13ec88f9fa9334b3f5"
+            "sha256": "01d07d049370b4a9f6d600984e11a5e02349632823cbae9a52c9e4319057b6dd"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_ARCHIVES",
             "source_path": "src/kotormcp/tools/archives.py",
             "packaged_path": "Python/src/kotormcp/tools/archives.py",
             "sha256": "d839a2b38443165b7d62269b3649a87fcca7180b72c1099470554198b7c0f02d"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_CREATURE_PORT",
+            "source_path": "src/kotormcp/tools/creature_port.py",
+            "packaged_path": "Python/src/kotormcp/tools/creature_port.py",
+            "sha256": "ac27c856b8a2dec4f84ddf0464e49fc15f8ee33f8e2d8c8914b9ae2e47f875f2"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_DEBUG_MATERIALS",
@@ -279,7 +285,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_WALKMESH",
             "source_path": "src/kotormcp/tools/walkmesh.py",
             "packaged_path": "Python/src/kotormcp/tools/walkmesh.py",
-            "sha256": "b0c81b457114885f446f5d898d7795e48cc9ea84e59ef8ac37350d4808ca85fb"
+            "sha256": "58ef2bbfbba83e494c3178435d1fb71a866020772e7ddd14637946070a4d38af"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_UTILS_INIT",

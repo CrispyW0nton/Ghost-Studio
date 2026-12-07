@@ -549,19 +549,19 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_FACIAL_MOCAP_LINE_INDEX",
             "source_path": "src/core/facial_mocap/line_index.py",
             "packaged_path": "Python/src/core/facial_mocap/line_index.py",
-            "sha256": "4882806b8aa10ad9ddf54286c3d9cf303af5b2cae441547a089a5828482bf1a0"
+            "sha256": "96f32d440668f3c7ae8a3363dbe7e412678dc96e988447a065ebad23127af90e"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_FACIAL_MOCAP_LIVE_HEAD",
             "source_path": "src/core/facial_mocap/live_head.py",
             "packaged_path": "Python/src/core/facial_mocap/live_head.py",
-            "sha256": "954bf7d4930890a88103e1e1dc885b7925fcc365b1d578cb7029d6984fa881b8"
+            "sha256": "21e7280f7a7a72ad0551a536873c0eb16731383f5914019b9c5aa16a433a54ad"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_FACIAL_MOCAP_TAKES",
             "source_path": "src/core/facial_mocap/takes.py",
             "packaged_path": "Python/src/core/facial_mocap/takes.py",
-            "sha256": "946446b830de47135e450b01e5bc0a7cec1aa624feaa75baacad842405601602"
+            "sha256": "e37f613f074f95394273ae26ab48108d842b3847b09c423ea6d73c7d833d48de"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_RETARGETING_INIT",
