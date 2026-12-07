@@ -123,7 +123,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_IMPORTED_MESH",
             "source_path": "src/core/modules/authored_imported_mesh.py",
             "packaged_path": "Python/src/core/modules/authored_imported_mesh.py",
-            "sha256": "20319fffb57705f55d8dcad14fe7f4ef903a6f996e7d4a5e3f5118a8b0d7fa7d"
+            "sha256": "9d71daed2598d4b817aa69bf5da48c670d1f5eb2f0f2bdb1341b782ff5c15da1"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_EXPORT",
@@ -177,13 +177,13 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_PREVIEW_MODEL",
             "source_path": "src/core/modules/authored_module_preview_model.py",
             "packaged_path": "Python/src/core/modules/authored_module_preview_model.py",
-            "sha256": "f44b073a166025ea3188a744495c501eea2c5ecc3f04c31bcee1283976b4ad20"
+            "sha256": "aeb2d475af344b9b94168437bbe4490d508449181c479aa24509e4a2c58f7b43"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_PROJECT",
             "source_path": "src/core/modules/authored_module_project.py",
             "packaged_path": "Python/src/core/modules/authored_module_project.py",
-            "sha256": "f78a462ec902704b24b469aecedb860fc3338fc11169bf879c6bebb620238712"
+            "sha256": "62dd6005e9b1dae3a9691bcd2c17864569bb4fee2f1d6ba7bc7d3d6dd7d6da38"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_READINESS",
@@ -333,7 +333,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_WALKMESH_STATUS",
             "source_path": "src/core/modules/authored_walkmesh_status.py",
             "packaged_path": "Python/src/core/modules/authored_walkmesh_status.py",
-            "sha256": "152f0083b48f7b7fe5d0e57867c9c9bef36b89241f7a6aa034db43604ec9edab"
+            "sha256": "2c7ea4eaf006e97b970a9bd5aa88c34344fcc611990c06ffa99ad87530e1d504"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_WALKMESH_SURFACES",

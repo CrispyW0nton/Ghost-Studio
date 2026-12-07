@@ -52,3 +52,22 @@ def test_pipeline_qt_facades_import_without_constructing_widgets():
     from src.gui.qt_lib.dialogs.unreal_conversion_dialog import UnrealConversionDialog
     from src.gui.qt_lib.panels.unreal_pipeline_panel import UnrealPipelinePanel
     assert UnrealConversionDialog and UnrealPipelinePanel
+
+
+def test_map_studio_workflow_can_measure_unreal_page(monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6 import QtWidgets
+    from src.gui.qt_lib.panels.unreal_pipeline_panel import UnrealPipelinePanel
+    from src.gui.windows.module_editor_window import _MapStudioWorkflowStack
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    stack = _MapStudioWorkflowStack()
+    panel = UnrealPipelinePanel(stack)
+    try:
+        stack.addTab(panel, "Unreal")
+        stack._sync_active_page_height()
+        assert stack.maximumHeight() >= panel.sizeHint().height()
+    finally:
+        stack.close()
+        stack.deleteLater()
+        app.processEvents()

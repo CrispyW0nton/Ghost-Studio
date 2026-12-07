@@ -1112,7 +1112,9 @@ def build_authored_module_preview_model(
             )
             continue
         try:
-            geometry = compile_authored_room_spec(room)
+            # The viewport needs valid indices and the original mesh streams.
+            # Full topology diagnostics belong to module readiness and export.
+            geometry = compile_authored_room_spec(room, audit_imported_topology=False)
         except Exception as exc:
             warnings.append(f"Room {room_resref} could not compile for preview: {exc}")
             continue

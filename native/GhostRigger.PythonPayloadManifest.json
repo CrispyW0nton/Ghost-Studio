@@ -1,7 +1,7 @@
 [
     {
         "project": "GhostRigger.Core.Automation",
-        "python_file_count": 51,
+        "python_file_count": 52,
         "files": [
             "src\\adapters\\scripts\\__init__.py",
             "src\\adapters\\scripts\\unavailable_compiler.py",
@@ -28,6 +28,7 @@
             "src\\kotormcp\\state.py",
             "src\\kotormcp\\tools\\__init__.py",
             "src\\kotormcp\\tools\\archives.py",
+            "src\\kotormcp\\tools\\creature_port.py",
             "src\\kotormcp\\tools\\debug_materials.py",
             "src\\kotormcp\\tools\\debug_skinning.py",
             "src\\kotormcp\\tools\\decompile.py",
@@ -584,7 +585,7 @@
     },
     {
         "project": "GhostRigger.Core.Rendering",
-        "python_file_count": 136,
+        "python_file_count": 139,
         "files": [
             "src\\adapters\\gpu\\__init__.py",
             "src\\adapters\\gpu\\lightmap_baker.py",
@@ -626,6 +627,8 @@
             "src\\core\\graphics\\txi.py",
             "src\\core\\lighting\\__init__.py",
             "src\\core\\lighting\\aurora_light_adapter.py",
+            "src\\core\\lighting\\cycles_lightmap_baker.py",
+            "src\\core\\lighting\\cycles_lightmap_job_blender.py",
             "src\\core\\lighting\\kotor_engine_lighting.py",
             "src\\core\\lighting\\light_export_bridge.py",
             "src\\core\\lighting\\light_gizmo_renderer.py",
@@ -649,6 +652,7 @@
             "src\\core\\lighting\\lightmap_output.py",
             "src\\core\\lighting\\lightmap_padding.py",
             "src\\core\\lighting\\lightmap_rasterizer.py",
+            "src\\core\\lighting\\lightmap_rootway.py",
             "src\\core\\lighting\\lightmap_sampler.py",
             "src\\core\\lighting\\lightmap_shadow_solver.py",
             "src\\core\\lighting\\lightmap_uv_validator.py",
@@ -1328,7 +1332,7 @@
     },
     {
         "project": "GhostRigger.Core.Validation",
-        "python_file_count": 12,
+        "python_file_count": 13,
         "files": [
             "src\\core\\validation\\__init__.py",
             "src\\core\\validation\\_native.py",
@@ -1337,6 +1341,7 @@
             "src\\core\\validation\\capture_specs.py",
             "src\\core\\validation\\custom_rigged_character_validator.py",
             "src\\core\\validation\\head_builder_preflight.py",
+            "src\\core\\validation\\jka_walk_readiness.py",
             "src\\core\\validation\\kotor_module_engine_contract.py",
             "src\\core\\validation\\secondary_motion_validator.py",
             "src\\core\\validation\\validation_adapters.py",

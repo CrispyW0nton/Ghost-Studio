@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Rendering",
-    "file_count": 136,
+    "file_count": 139,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -246,6 +246,18 @@
             "sha256": "c01931e5f78c049642c866a485c9c7aec935281357a4dcb69853e87452f38eca"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_CYCLES_LIGHTMAP_BAKER",
+            "source_path": "src/core/lighting/cycles_lightmap_baker.py",
+            "packaged_path": "Python/src/core/lighting/cycles_lightmap_baker.py",
+            "sha256": "931ccd0a53cd5413d844eb78d9cdbe851673b9939a76f8e7dec7ab9a61b87ac1"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_CYCLES_LIGHTMAP_JOB_BLENDER",
+            "source_path": "src/core/lighting/cycles_lightmap_job_blender.py",
+            "packaged_path": "Python/src/core/lighting/cycles_lightmap_job_blender.py",
+            "sha256": "5404a1c5b24e73ad4931c76c358032c761bdbe648c2e296ebf761170e9667ae8"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_KOTOR_ENGINE_LIGHTING",
             "source_path": "src/core/lighting/kotor_engine_lighting.py",
             "packaged_path": "Python/src/core/lighting/kotor_engine_lighting.py",
@@ -315,7 +327,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_LIGHTMAP_BAKE_SETTINGS",
             "source_path": "src/core/lighting/lightmap_bake_settings.py",
             "packaged_path": "Python/src/core/lighting/lightmap_bake_settings.py",
-            "sha256": "c576334fa1e27cb58e075c35e986c16639e36bd959aff06ae3095ccd9f69a17d"
+            "sha256": "a5faab8f43e17958ec8fae2bb9c5dc84e9cbf6ffb57799e0efa25e1254c0c909"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_LIGHTMAP_BAKER",
@@ -382,6 +394,12 @@
             "source_path": "src/core/lighting/lightmap_rasterizer.py",
             "packaged_path": "Python/src/core/lighting/lightmap_rasterizer.py",
             "sha256": "ebe28de1c4ef0052136864334af634e05f8a637584129104c7266cbb03924014"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_LIGHTMAP_ROOTWAY",
+            "source_path": "src/core/lighting/lightmap_rootway.py",
+            "packaged_path": "Python/src/core/lighting/lightmap_rootway.py",
+            "sha256": "c0985d78b0caecb00cea8add36228ef80a9bf2fa846c21dbf7c6efec5588cd7b"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_LIGHTING_LIGHTMAP_SAMPLER",

@@ -22,12 +22,14 @@ Tools exposed:
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List
-
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Dict, List
 
 from kotormcp.state import load_installation, resolve_game
+
+if TYPE_CHECKING:
+    from pykotor.resource.formats.bwm import BWM
 
 
 def _err(msg: str) -> Dict[str, Any]:
@@ -91,6 +93,57 @@ def get_tools() -> List[Dict[str, Any]]:
 
 # ── Handler ───────────────────────────────────────────────────────────────────
 
+def _diagram_lines(bwm: BWM, *, use_color: bool) -> list[str]:
+    edges = bwm.edges()
+    lines = [
+        f"# stats: {len(bwm.faces)} faces, {len(bwm.walkable_faces())} walkable, "
+        f"{len(edges)} perimeter edges",
+    ]
+    if not edges:
+        return lines + ["No walkable perimeter."]
+
+    segments = []
+    for edge in edges:
+        vertices = (edge.face.v1, edge.face.v2, edge.face.v3)
+        start, end = vertices[edge.index], vertices[(edge.index + 1) % 3]
+        segments.append((start, end, edge.transition))
+
+    xs = [vertex.x for start, end, _ in segments for vertex in (start, end)]
+    ys = [vertex.y for start, end, _ in segments for vertex in (start, end)]
+    left, right, bottom, top = min(xs), max(xs), min(ys), max(ys)
+    # Monospace character cells are roughly twice as tall as they are wide.
+    scale = max((right - left) / 76, (top - bottom) / 64) or 1.0
+    width = round((right - left) / scale) + 1
+    height = round((top - bottom) / (2 * scale)) + 1
+    grid = [[" "] * width for _ in range(height)]
+    transitions = []
+    transition_cells = []
+    for start, end, transition in segments:
+        x0, y0 = round((start.x - left) / scale), round((top - start.y) / (2 * scale))
+        x1, y1 = round((end.x - left) / scale), round((top - end.y) / (2 * scale))
+        steps = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for step in range(steps + 1):
+            col = round(x0 + (x1 - x0) * step / steps)
+            row = round(y0 + (y1 - y0) * step / steps)
+            grid[row][col] = "#"
+        if transition >= 0:
+            transition_cells.append((round((x0 + x1) / 2), round((y0 + y1) / 2)))
+            transitions.append(
+                f"Transition {transition} at ({(start.x + end.x) / 2:.2f}, {(start.y + end.y) / 2:.2f})"
+            )
+
+    for col, row in transition_cells:
+        grid[row][col] = "T"
+    lines.append(f"# Top-down XY, +Y up. X [{left:.2f}, {right:.2f}], Y [{bottom:.2f}, {top:.2f}].")
+    lines.append("# Legend: # walkable perimeter, T transition")
+    for row in grid:
+        line = "".join(row).rstrip()
+        if use_color:
+            line = line.replace("#", "\x1b[36m#\x1b[0m").replace("T", "\x1b[93mT\x1b[0m")
+        lines.append(line)
+    return lines + (transitions or ["No perimeter transitions."])
+
+
 async def handle_walkmesh_validation_diagram(arguments: Dict[str, Any]) -> Dict[str, Any]:
     """Load BWM from installation and return validation diagram lines as plain text."""
     game_str = arguments.get("game")
@@ -104,7 +157,6 @@ async def handle_walkmesh_validation_diagram(arguments: Dict[str, Any]) -> Dict[
 
     try:
         from pykotor.resource.formats.bwm import read_bwm  # type: ignore[import]
-        from pykotor.tools.walkmesh_render_diagram import render_bwm_validation_diagram_lines  # type: ignore[import]
     except ImportError as e:
         return _err(f"pykotor not available: {e}")
 
@@ -121,23 +173,7 @@ async def handle_walkmesh_validation_diagram(arguments: Dict[str, Any]) -> Dict[
 
         # Pass raw bytes directly — read_bwm(source) accepts bytes/bytearray/str/Path
         bwm = read_bwm(entry.data)
-        use_color = bool(arguments.get("use_color", False))
-        lines = render_bwm_validation_diagram_lines(bwm, use_color=use_color)
-
-        # Prepend a stats header so LLM has quick numeric context without parsing ASCII
-        try:
-            face_count = len(bwm.faces)
-            walkable_count = len(bwm.walkable_faces())
-            edge_count = len(bwm.edges())
-            stats_line = (
-                f"# stats: {face_count} faces, "
-                f"{walkable_count} walkable, "
-                f"{edge_count} perimeter edges"
-            )
-            lines = [stats_line] + lines
-        except Exception:
-            pass  # stats are best-effort; don't let them break the output
-
+        lines = _diagram_lines(bwm, use_color=bool(arguments.get("use_color", False)))
         return {"type": "text", "text": "\n".join(lines)}
     except Exception as e:
         return _err(str(e))

@@ -498,7 +498,10 @@ MDL_MAX_TRIANGLES_PER_SURFACE = 32767
 ROOM_TRIANGLE_WARNING_BUDGET = 15000
 
 
-def validate_imported_mesh_room_primitive(primitive: ImportedMeshRoomPrimitive) -> ImportedMeshValidation:
+def validate_imported_mesh_room_primitive(
+    primitive: ImportedMeshRoomPrimitive, *, audit_topology: bool = True,
+) -> ImportedMeshValidation:
+    """Check renderable mesh data and optionally report topology warnings."""
     cache_key = id(primitive)
     cached = _IMPORTED_MESH_VALIDATION_CACHE.get(cache_key)
     if cached is not None and cached[0]() is primitive:
@@ -540,27 +543,16 @@ def validate_imported_mesh_room_primitive(primitive: ImportedMeshRoomPrimitive) 
                     f"Imported room {primitive.room_resref} surface {role} has out-of-range face indices."
                 )
                 break
-        topology_audit = MeshTopology.build(surface.vertices, surface.faces).validate_manifold_state()
-        if topology_audit.degenerate_faces:
-            warnings.append(
-                f"Imported room {primitive.room_resref} surface {role} has "
-                f"{len(topology_audit.degenerate_faces)} degenerate face(s)."
-            )
-        if topology_audit.non_manifold_edges:
-            warnings.append(
-                f"Imported room {primitive.room_resref} surface {role} has "
-                f"{len(topology_audit.non_manifold_edges)} non-manifold edge(s)."
-            )
-        if topology_audit.duplicate_faces:
-            warnings.append(
-                f"Imported room {primitive.room_resref} surface {role} has "
-                f"{len(topology_audit.duplicate_faces)} overlapping duplicate face(s)."
-            )
-        if topology_audit.inconsistent_winding_edges:
-            warnings.append(
-                f"Imported room {primitive.room_resref} surface {role} has "
-                f"{len(topology_audit.inconsistent_winding_edges)} inconsistent winding edge(s)."
-            )
+        if audit_topology:
+            topology_audit = MeshTopology.build(surface.vertices, surface.faces).validate_manifold_state()
+            for findings, label in (
+                (topology_audit.degenerate_faces, "degenerate face(s)"),
+                (topology_audit.non_manifold_edges, "non-manifold edge(s)"),
+                (topology_audit.duplicate_faces, "overlapping duplicate face(s)"),
+                (topology_audit.inconsistent_winding_edges, "inconsistent winding edge(s)"),
+            ):
+                if findings:
+                    warnings.append(f"Imported room {primitive.room_resref} surface {role} has {len(findings)} {label}.")
         if len(surface.uvs) not in (0, vertex_count):
             warnings.append(f"Imported room {primitive.room_resref} surface {role} UV count mismatch; UVs regenerate on compile.")
         if len(surface.uvs_lm) not in (0, vertex_count):
@@ -575,10 +567,12 @@ def validate_imported_mesh_room_primitive(primitive: ImportedMeshRoomPrimitive) 
             "preview plane, but it is NON_WALK and export remains blocked until a real floor walkmesh is generated."
         )
     result = ImportedMeshValidation(ok=not blocking, warnings=tuple(warnings), blocking_issues=tuple(blocking))
-    _IMPORTED_MESH_VALIDATION_CACHE[cache_key] = (ref(primitive), result)
-    _IMPORTED_MESH_VALIDATION_CACHE.move_to_end(cache_key)
-    while len(_IMPORTED_MESH_VALIDATION_CACHE) > _IMPORTED_MESH_VALIDATION_CACHE_MAX:
-        _IMPORTED_MESH_VALIDATION_CACHE.popitem(last=False)
+    # A preview-only check cannot satisfy the full readiness/export audit.
+    if audit_topology:
+        _IMPORTED_MESH_VALIDATION_CACHE[cache_key] = (ref(primitive), result)
+        _IMPORTED_MESH_VALIDATION_CACHE.move_to_end(cache_key)
+        while len(_IMPORTED_MESH_VALIDATION_CACHE) > _IMPORTED_MESH_VALIDATION_CACHE_MAX:
+            _IMPORTED_MESH_VALIDATION_CACHE.popitem(last=False)
     return result
 
 
@@ -1517,10 +1511,12 @@ def fill_imported_wok_from_floor_surfaces(
     return _replace(primitive, wok=patched, metadata=metadata), report
 
 
-def compile_imported_mesh_room_geometry(primitive: ImportedMeshRoomPrimitive) -> AuthoredRoomGeometry:
+def compile_imported_mesh_room_geometry(
+    primitive: ImportedMeshRoomPrimitive, *, audit_topology: bool = True,
+) -> AuthoredRoomGeometry:
     """Compile the imported room into render meshes plus its walkmesh."""
 
-    validation = validate_imported_mesh_room_primitive(primitive)
+    validation = validate_imported_mesh_room_primitive(primitive, audit_topology=audit_topology)
     if not validation.ok:
         raise ValueError("; ".join(validation.blocking_issues))
     meshes = tuple(_surface_primitive_mesh(primitive, index) for index in range(len(primitive.surfaces)))

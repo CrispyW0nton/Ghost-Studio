@@ -246,7 +246,7 @@ def validate_authored_module_project(project: AuthoredModuleProject) -> Authored
     )
 
 
-def compile_authored_room_spec(room: AuthoredRoomSpec) -> AuthoredRoomGeometry:
+def compile_authored_room_spec(room: AuthoredRoomSpec, *, audit_imported_topology: bool = True) -> AuthoredRoomGeometry:
     """Compile one authored room spec into room geometry and WOK data."""
 
     if room.composition is not None:
@@ -258,7 +258,7 @@ def compile_authored_room_spec(room: AuthoredRoomSpec) -> AuthoredRoomGeometry:
     if isinstance(room.primitive, TerrainHeightfieldPrimitive):
         return compile_terrain_room_geometry(room.primitive)
     if isinstance(room.primitive, ImportedMeshRoomPrimitive):
-        return compile_imported_mesh_room_geometry(room.primitive)
+        return compile_imported_mesh_room_geometry(room.primitive, audit_topology=audit_imported_topology)
     if isinstance(room.primitive, RectangularRoomPrimitive):
         return build_rectangular_room_geometry(room.primitive)
     raise TypeError(f"Unsupported authored room primitive: {type(room.primitive)!r}")

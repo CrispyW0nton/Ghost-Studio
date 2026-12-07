@@ -48,6 +48,42 @@ def test_t3002_direct_placement_workspace_and_viewport_contract() -> None:
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_module_file_import_queues_validation_after_loading_the_viewport(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    _install_native_payload_paths()
+    from PySide6 import QtWidgets
+    from src.gui.windows.module_editor_window import ModuleEditorWindow
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    window = ModuleEditorWindow()
+    try:
+        monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", lambda *_: ("fixture.mod", ""))
+        monkeypatch.setattr(window, "_detect_module_game", lambda *_: "K2")
+        monkeypatch.setattr(window.controller, "import_stock_module_from_rim", lambda **_: (True, "Imported"))
+        monkeypatch.setattr(window.controller, "convert_all_stock_rooms_to_imported_mesh", lambda **_: (True, "Converted"))
+        calls = []
+        set_project = window.viewport_panel.set_project
+
+        def track_viewport(*args):
+            calls.append("viewport")
+            set_project(*args)
+
+        monkeypatch.setattr(window.viewport_panel, "set_project", track_viewport)
+        monkeypatch.setattr(window.controller, "authored_module_readiness", lambda: pytest.fail("Import validated inline"))
+        monkeypatch.setattr(window.controller, "authored_walkmesh_status", lambda: pytest.fail("Import audited WOK inline"))
+
+        window.import_module_file()
+
+        assert calls == ["viewport"]
+        assert window._map_studio_geometry_validation_requested_generation == window._map_studio_geometry_refresh_generation
+        assert "Validation pending" in window.export_panel.export_gate_label.text()
+        assert "Checking the imported walkmesh" in window.walkmesh_tab.status_label.text()
+    finally:
+        window.close()
+        window.deleteLater()
+        app.processEvents()
+
+
 def _read(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8")
 

@@ -119,6 +119,42 @@ def test_t2600_map_studio_builds_live_preview_model_from_authored_kmap_geometry(
     assert all(getattr(node, "_gr_map_studio_authored_mesh", False) for node in result.model.mesh_nodes())
 
 
+def test_imported_room_preview_preserves_mesh_channels_without_running_topology_audit(tmp_path, monkeypatch) -> None:
+    _install_native_payload_paths()
+    from dataclasses import replace
+
+    from src.core.modules import authored_imported_mesh, authored_module_preview_model
+    from src.core.modules.authored_module_kmap_bridge import authored_project_from_kmap_payload
+
+    kmap, _ = _kmap_with_used_project_texture(tmp_path, resref="preview_tile", texture_path="preview_tile.tga")
+    project = authored_project_from_kmap_payload(kmap.extra_sections["authored_module"])
+    primitive = project.rooms[0].primitive
+    surface = primitive.surfaces[0]
+    calls = []
+    build_topology = authored_imported_mesh.MeshTopology.build
+
+    def track_topology(*args, **kwargs):
+        calls.append(True)
+        return build_topology(*args, **kwargs)
+
+    monkeypatch.setattr(authored_imported_mesh.MeshTopology, "build", track_topology)
+    result = authored_module_preview_model.build_authored_module_preview_model(project)
+    mesh, = result.model.mesh_nodes()
+    assert (mesh.vertices, mesh.faces, mesh.uvs, mesh.normals, mesh.texture) == (
+        list(surface.vertices), list(surface.faces), list(surface.uvs), list(surface.normals), surface.texture,
+    )
+    assert calls == []
+    assert authored_imported_mesh.validate_imported_mesh_room_primitive(primitive).ok
+    assert calls == [True]
+
+    invalid_surface = replace(surface, faces=((0, 1, len(surface.vertices)),))
+    invalid_room = replace(project.rooms[0], primitive=replace(primitive, surfaces=(invalid_surface,)))
+    invalid_preview = authored_module_preview_model.build_authored_module_preview_model(replace(project, rooms=(invalid_room,)))
+    assert invalid_preview.mesh_count == 0
+    assert any("out-of-range face indices" in warning for warning in invalid_preview.warnings)
+    assert calls == [True]
+
+
 def test_map_studio_preview_renders_authored_lights_and_optional_non_pickable_backdrop() -> None:
     _install_native_payload_paths()
     from dataclasses import replace
