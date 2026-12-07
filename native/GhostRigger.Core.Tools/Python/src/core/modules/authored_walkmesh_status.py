@@ -98,7 +98,7 @@ def _room_walkmesh_audits(project: AuthoredModuleProject) -> tuple[AuthoredWalkm
     for room in tuple(project.rooms or ()):
         resref = room.normalised_resref()
         try:
-            geometry = compile_authored_room_spec(room)
+            geometry = compile_authored_room_spec(room, audit_imported_topology=False)
         except Exception as exc:
             audits.append(
                 AuthoredWalkmeshAudit(

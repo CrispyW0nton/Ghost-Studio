@@ -17,6 +17,8 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from src.core.level import KMapProject, KMapSerializer, LevelScene, LevelTransform, resolve_project_texture_path
 from src.core.modules.authored_module_export import authored_module_smoke_summary_lines
+from src.core.modules.authored_module_readiness import AuthoredModuleReadiness
+from src.core.modules.authored_walkmesh_status import AuthoredWalkmeshStatus
 from src.core.modules.module_editor_controller import MapStudioTextureCloneCancelled, ModuleEditorController
 from src.core.modules.module_editor_model import ModuleEditorModel
 from src.core.modules.map_studio_tool_action_dispatch import (
@@ -3300,7 +3302,7 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
                 max(0, self.map_studio_workspace_combo.findData("geometry")))
         except Exception:
             pass
-        self._refresh_all(f"Imported module {resref} ({game}).")
+        self._refresh_all(f"Imported module {resref} ({game}).", defer_validation=True)
 
     def _add_room_from_module(self) -> None:
         """Browse rooms indexed from a chosen module/kmap and add one to this map.
@@ -16177,7 +16179,7 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         if message:
             self._log(message)
 
-    def _refresh_all(self, message: str = "") -> None:
+    def _refresh_all(self, message: str = "", *, defer_validation: bool = False) -> None:
         if self._map_studio_pie_session is not None:
             self._stop_map_studio_pie()
         # A broad synchronous refresh supersedes any older background
@@ -16223,7 +16225,14 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         authored_room_outline_geometry = self.controller.authored_room_outline_geometry()
         self._log_map_studio_stock_preview_warnings()
         authored_terrain_walkability_overlay = self.controller.authored_terrain_walkability_overlay()
-        authored_walkmesh_status = self.controller.authored_walkmesh_status()
+        if defer_validation:
+            authored_walkmesh_status = AuthoredWalkmeshStatus(
+                ready=False,
+                summary="Checking the imported walkmesh…",
+                next_action="Walkmesh results appear when validation finishes.",
+            )
+        else:
+            authored_walkmesh_status = self.controller.authored_walkmesh_status()
         authored_walkmesh_room_surfaces = self.controller.authored_walkmesh_room_surface_choices()
         authored_room_primitives = self.controller.authored_room_primitive_transforms()
         authored_floor_plan_rooms = self.controller.authored_floor_plan_room_choices()
@@ -16295,17 +16304,34 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         )
         self._sync_map_studio_terrain_brush_context()
         self._refresh_map_studio_selected_primitive_transform_overlay()
-        readiness_result = self.controller.authored_module_readiness()
         self.export_panel.set_target_game(
             str(getattr(self.project, "game", "K1") or "K1"),
             source_game=str(getattr(self.project, "source_game", "") or ""),
         )
-        self.workflow_panel.set_state(self.project, readiness_result.readiness)
-        self.readiness_panel.set_readiness(readiness_result.readiness)
-        self.export_panel.set_readiness(readiness_result.readiness)
-        self.validation_panel.set_issues(
-            self.controller.validate(readiness_result=readiness_result)
-        )
+        if defer_validation:
+            # An import replaces the active module. Clear the preceding map's
+            # export gates until the new generation has been validated.
+            readiness = AuthoredModuleReadiness(
+                module_root=project_root,
+                game=project_game,
+                capability_stage="Validation pending",
+                can_preview=authored_room_preview_model is not None,
+                preview_status="Preview available" if authored_room_preview_model is not None else "No preview geometry",
+                export_status="Validation pending",
+                next_action="Wait for walkmesh and export validation to finish.",
+            )
+            issues = ()
+            generation = self._map_studio_geometry_refresh_generation
+            self._map_studio_geometry_validation_requested_generation = generation
+            QtCore.QTimer.singleShot(75, lambda: self._refresh_map_studio_geometry_validation(generation))
+        else:
+            readiness_result = self.controller.authored_module_readiness()
+            readiness = readiness_result.readiness
+            issues = self.controller.validate(readiness_result=readiness_result)
+        self.workflow_panel.set_state(self.project, readiness)
+        self.readiness_panel.set_readiness(readiness)
+        self.export_panel.set_readiness(readiness)
+        self.validation_panel.set_issues(issues)
         if primitive_selection:
             self._select_authored_room_primitives(primitive_selection)
         elif self.controller.model.selected_ids:

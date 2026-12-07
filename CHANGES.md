@@ -1,5 +1,19 @@
 # Changes
 
+## 2026-12-07 - Draw large imported modules before running export checks
+
+- Owner: LordVaderCW.
+- Map Studio builds the viewport with the original mesh streams and their structural checks. The import uses the deferred validation worker for the full topology, walkmesh, and export-readiness audits.
+- On an 855,040-triangle KOTOR II module, the first viewport capture fell from 142–144 seconds to 64–67 seconds. All 460 surfaces retained the same geometry digest, and deferred readiness completed.
+- Intersects: the MDL reader compatibility fix from PR #65 and the embedded Python payload manifests used by native builds.
+
+## 2026-12-07 - Restore KotorMCP walkmesh diagrams and Map Studio layout
+
+- Owner: LordVaderCW.
+- Draw the walkable perimeter and mark room transition IDs using the bundled PyKotor 2.3.1 BWM reader. Preserve plain text and optional ANSI color.
+- Verified the archive lookup and diagram with a binary fixture, then ran the bundled KotorMCP stdio server against KOTOR II `001ebo1.wok` and `203tell.wok`.
+- Preserve `QWidget.layout()` on the Unreal workflow page so the Map Studio sidebar can measure it during import. The targeted Qt regression exercises the actual workflow stack with that page active.
+
 ## 2026-12-06 - Facial MOCAP and LIP module
 
 - Owner: Claude (director: "Build it as its own icon/module called \"Facial MOCAP and LIP\"").
