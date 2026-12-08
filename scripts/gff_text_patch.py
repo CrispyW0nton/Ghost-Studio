@@ -19,14 +19,23 @@ from pathlib import Path
 import struct
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-for rel in ("native/GhostRigger.Core.Validation/Python", "native/GhostRigger.Core.Resources/Python", ""):
-    p = str(ROOT / rel) if rel else str(ROOT)
-    if p not in sys.path:
-        sys.path.insert(0, p)
+import importlib.util
 
-from src.core.resources.gff_text_patch import read_locstring, resolve_field, set_locstring  # noqa: E402
-from src.core.validation.gff_integrity import validate_gff_bytes  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name, rel):
+    """Load one stdlib-only core module by file path: the gate then runs from a sparse checkout (no src package imports)."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod  # dataclasses look the module up here
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_tp = _load("ghost_gff_text_patch", "src/core/resources/gff_text_patch.py")
+read_locstring, resolve_field, set_locstring = _tp.read_locstring, _tp.resolve_field, _tp.set_locstring
+validate_gff_bytes = _load("ghost_gff_integrity", "src/core/validation/gff_integrity.py").validate_gff_bytes
 
 
 def field_value(data: bytes, path: str) -> str:

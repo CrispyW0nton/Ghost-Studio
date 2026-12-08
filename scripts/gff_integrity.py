@@ -15,13 +15,22 @@ import json
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-for rel in ("native/GhostRigger.Core.Validation/Python", ""):
-    p = str(ROOT / rel) if rel else str(ROOT)
-    if p not in sys.path:
-        sys.path.insert(0, p)
+import importlib.util
 
-from src.core.validation.gff_integrity import validate_gff_bytes, validate_tlk_bytes  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name, rel):
+    """Load one stdlib-only core module by file path: the gate then runs from a sparse checkout (no src package imports)."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod  # dataclasses look the module up here
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_gi = _load("ghost_gff_integrity", "src/core/validation/gff_integrity.py")
+validate_gff_bytes, validate_tlk_bytes = _gi.validate_gff_bytes, _gi.validate_tlk_bytes
 
 
 def expand(spec: str):
