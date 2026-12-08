@@ -1,8 +1,9 @@
-"""Run Ghost's GFF / DLG integrity gate (structure, dialogue links, non-English text) on files or archive entries.
+"""Run Ghost's GFF / DLG / TLK integrity gate (structure, dialogue links, non-English text) on files or archive entries.
 
     python scripts/gff_integrity.py SPEC [SPEC ...] [--game-root DIR] [--json OUT] [--no-text]
 
-SPEC is a GFF file on disk (t3m4.dlg, p_t3m4.utc, ...), or ARCHIVE::RESREF.EXT, or ARCHIVE::*.EXT for every entry of
+Release text gate: run it on dialog.tlk and every shipped .dlg / *_dlg.erf; any Cyrillic run fails the release.
+SPEC is a GFF or TLK file on disk (t3m4.dlg, dialog.tlk, ...), or ARCHIVE::RESREF.EXT, or ARCHIVE::*.EXT for every entry of
 that type in a .erf / .mod / .rim / .sav. --game-root resolves DLG scripts against <root>/Override and chitin.key
 (unresolved scripts are reported, not failed: module-local scripts are normal). Exit code 0 = every file PASS, 1 = not.
 """
@@ -20,7 +21,7 @@ for rel in ("native/GhostRigger.Core.Validation/Python", ""):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from src.core.validation.gff_integrity import validate_gff_bytes  # noqa: E402
+from src.core.validation.gff_integrity import validate_gff_bytes, validate_tlk_bytes  # noqa: E402
 
 
 def expand(spec: str):
@@ -64,7 +65,10 @@ def main() -> int:
     reports, failed = [], 0
     for spec in args.specs:
         for name, data in expand(spec):
-            r = validate_gff_bytes(data, name, script_exists=exists, check_text=not args.no_text)
+            if data[:4] == b"TLK ":
+                r = validate_tlk_bytes(data, name, check_text=not args.no_text)
+            else:
+                r = validate_gff_bytes(data, name, script_exists=exists, check_text=not args.no_text)
             reports.append(r.to_dict())
             failed += not r.ok
             v = r.verdict
