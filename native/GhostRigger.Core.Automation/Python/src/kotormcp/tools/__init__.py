@@ -48,7 +48,8 @@ Architecture note (Constantine, "Structured Design"):
                       kotor_log_stop, kotor_log_analyze
   DInput hook    (3): kotor_dinput_hook_status, kotor_dinput_hook_install,
                       kotor_dinput_hook_send
-  GFF data       (3): kotor_read_gff, kotor_read_2da, kotor_read_tlk
+  GFF data       (4): kotor_read_gff, kotor_read_2da, kotor_read_tlk,
+                      kotor_validate_gff
   AgentDecompile (11): kotor_binary_ping, kotor_binary_info, kotor_list_engine_funcs,
                        kotor_decompile_function, kotor_search_symbols,
                        kotor_search_engine_strings, kotor_get_references,
@@ -140,7 +141,7 @@ def _native_tools() -> List[Dict[str, Any]]:
         + kotor_input.get_tools()         # 5  live game-window input
         + kotor_live_log.get_tools()      # 4  live exe-hook logging
         + kotor_dinput_hook.get_tools()   # 3  DirectInput proxy deployment/input
-        + gffdata.get_tools()             # 3  deep GFF/2DA/TLK reads
+        + gffdata.get_tools()             # 4  deep GFF/2DA/TLK reads + GFF/DLG integrity gate
         + decompile.get_tools()           # 11 AgentDecompile / Ghidra bridge
         + resource.get_tools()            # 1  get_resource: universal accessor
         + quest.get_tools()               # 1  get_quest: composite quest inspector
@@ -284,6 +285,8 @@ async def handle_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         return await gffdata.handle_read_2da(arguments)
     if name == "kotor_read_tlk":
         return await gffdata.handle_read_tlk(arguments)
+    if name == "kotor_validate_gff":
+        return await gffdata.handle_validate_gff(arguments)
 
     # ── AgentDecompile / Ghidra bridge tools ─────────────────────────────────
     if name == "kotor_binary_ping":

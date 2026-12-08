@@ -110,7 +110,85 @@ def get_tools() -> List[Dict[str, Any]]:
                 "required": ["game"],
             },
         },
+        {
+            "name": "kotor_validate_gff",
+            "description": (
+                "Integrity gate for a GFF resource (DLG, UTC, UTI, GIT, ...): raw GFF V3.2 structure (every index, "
+                "offset and length in range), DLG start / reply / entry links, and non-English inline text (cp1251 "
+                "Cyrillic runs). Use before shipping a mod or Override dialogue: catches files the engine refuses to "
+                "load and leftover translated lines. Does not depend on PyKotor's parser. Read-only; returns JSON."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "A GFF file on disk."},
+                    "archive": {"type": "string", "description": "Instead of path: a .erf / .mod / .rim / .sav on disk."},
+                    "game": {"type": "string", "description": "Instead of path: game alias k1 or k2 (installed resource). "
+                                                              "With path / archive: resolves DLG scripts."},
+                    "resref": {"type": "string", "description": "With archive or game: resource name."},
+                    "restype": {"type": "string", "default": "dlg", "description": "With archive or game: extension."},
+                    "check_text": {"type": "boolean", "default": True, "description": "Run the non-English text check."},
+                    "max_issues": {"type": "integer", "default": 50, "description": "Cap on each issue list."},
+                },
+            },
+        },
     ]
+
+
+# ── GFF integrity gate ───────────────────────────────────────────────────────
+
+def _gff_integrity_core():
+    try:
+        from src.core.validation.gff_integrity import validate_gff_bytes  # noqa: PLC0415
+    except ImportError:
+        import sys  # noqa: PLC0415
+        from pathlib import Path  # noqa: PLC0415
+        for parent in Path(__file__).resolve().parents:
+            if (parent / "src" / "core" / "validation" / "gff_integrity.py").exists():
+                if str(parent) not in sys.path:
+                    sys.path.insert(0, str(parent))
+                break
+        from src.core.validation.gff_integrity import validate_gff_bytes  # noqa: PLC0415
+    return validate_gff_bytes
+
+
+async def handle_validate_gff(arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """Run the GFF / DLG integrity gate on a file, an archive entry or an installed resource."""
+    from pathlib import Path  # noqa: PLC0415
+    try:
+        restype = str(arguments.get("restype") or "dlg").lower().lstrip(".")
+        resref = str(arguments.get("resref") or "").strip().lower()
+        game = resolve_game(arguments.get("game") or "") if arguments.get("game") else None
+        installation = load_installation(game) if game is not None else None
+        if arguments.get("path"):
+            name, data = Path(arguments["path"]).name, Path(arguments["path"]).read_bytes()
+        elif arguments.get("archive"):
+            from pykotor.extract.capsule import Capsule  # noqa: PLC0415
+            hit = next((r for r in Capsule(arguments["archive"]) if str(r.resname()).lower() == resref
+                        and r.restype().extension.lower() == restype), None)
+            if hit is None:
+                return json_content({"error": f"{resref}.{restype} not in {arguments['archive']}"})
+            name, data = f"{Path(arguments['archive']).name}::{resref}.{restype}", hit.data()
+        elif installation is not None and resref:
+            entry = installation.get_resource(resref, restype)
+            if entry is None:
+                return json_content({"error": f"{resref}.{restype} not found."})
+            name, data = f"{resref}.{restype}", bytes(entry.data)
+        else:
+            return json_content({"error": "give path, archive + resref, or game + resref"})
+        exists = None
+        if installation is not None:
+            cache: Dict[str, bool] = {}
+
+            def exists(script: str) -> bool:
+                if script not in cache:
+                    cache[script] = installation.get_resource(script, "ncs") is not None
+                return cache[script]
+        report = _gff_integrity_core()(data, name, script_exists=exists,
+                                        check_text=bool(arguments.get("check_text", True)))
+        return json_content(report.to_dict(cap=int(arguments.get("max_issues", 50) or 50)))
+    except Exception as exc:
+        return json_content({"error": str(exc)})
 
 
 # ── Handlers ──────────────────────────────────────────────────────────────────
