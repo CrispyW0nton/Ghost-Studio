@@ -37,6 +37,13 @@ _tp = _load("ghost_gff_text_patch", "src/core/resources/gff_text_patch.py")
 read_locstring, resolve_field, set_locstring = _tp.read_locstring, _tp.resolve_field, _tp.set_locstring
 validate_gff_bytes = _load("ghost_gff_integrity", "src/core/validation/gff_integrity.py").validate_gff_bytes
 
+# Cyrillic FAIL lines must not crash a cp1252 console (UnicodeEncodeError -> exit 1 for the wrong reason).
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 
 def field_value(data: bytes, path: str) -> str:
     fi = resolve_field(data, path)
