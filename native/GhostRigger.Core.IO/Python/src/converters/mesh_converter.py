@@ -3555,6 +3555,82 @@ def tga_to_tpc(tga_path: str, tpc_path: str, txi_str: str = "", mipmaps: bool = 
         return False
 
 
+def _dxt_level(img, fmt: str) -> bytes:
+    """Encode one RGBA Pillow image level to raw DXT1/DXT5 blocks via Pillow's DDS writer."""
+    import io
+    buf = io.BytesIO()
+    img.save(buf, 'DDS', pixel_format=fmt)
+    dds = buf.getvalue()
+    start = 128 + (20 if dds[84:88] == b'DX10' else 0)
+    w, h = img.size
+    need = max(1, (w + 3) // 4) * max(1, (h + 3) // 4) * (8 if fmt == 'DXT1' else 16)
+    data = dds[start:start + need]
+    if len(data) != need:
+        raise ValueError(f"DXT encode returned {len(data)} bytes, expected {need}")
+    return data
+
+
+def tga_to_tpc_dxt(tga_path: str, tpc_path: str, txi_str: Optional[str] = None,
+                   fmt: str = "auto") -> Dict[str, object]:
+    """Convert a TGA to a compressed KotOR TPC the way the K2 engine reads it (game-ready, same resolution).
+
+    Engine facts this follows (swkotor2.exe, read from code + measured on shipped mod TGA/TPC pairs):
+    - A same-name Override .tpc wins over .dds/.tga, and DXT TPC mips upload with glCompressedTexImage2D, no CPU decode.
+    - Rows are stored in the TGA *file* order: bottom row first for a bottom-left-origin TGA (descriptor bit 5 clear).
+      Shipped DXT pairs match the vertically flipped display image (PSNR 26-33 dB vs 13-16 dB upright).
+    - Header: uint32 +0x00 = level-0 compressed bytes (non-zero marks a compressed TPC), float +0x04 = alpha mean
+      (mean alpha / 255, which the TGA path computes itself), uint16 w, uint16 h, uint8 encoding 2 = DXT1 / 4 = DXT5,
+      uint8 mip count, 114 zero bytes, then every mip level down to 1x1, then the TXI text.
+    - DXT5 whenever any alpha < 255 (envmaps weight by 1 - base alpha), else DXT1.
+    - 'proceduretype cycle' textures need per-frame tiles with their own mip chains and a special +0x00 value; they are
+      refused here (convert them only with a dedicated cycle writer).
+
+    txi_str: None reads <name>.txi beside the TGA if present; "" writes no TXI. fmt: "auto" | "DXT1" | "DXT5".
+    Returns a dict with ok, fmt, width, height, mips, bytes, alpha_mean (or ok=False and error).
+    """
+    try:
+        from PIL import Image
+        src = Path(tga_path)
+        if txi_str is None:
+            side = src.with_suffix('.txi')
+            txi_str = side.read_text(encoding='ascii', errors='replace') if side.exists() else ""
+        if 'proceduretype cycle' in ' '.join(txi_str.lower().split()):
+            return {"ok": False, "error": "proceduretype cycle TXI needs a per-frame cycle TPC layout"}
+        with open(src, 'rb') as f:
+            head = f.read(18)
+        top_left = bool(head[17] & 0x20) if len(head) == 18 else False
+        img = Image.open(src).convert('RGBA')   # Pillow returns display order (top row first)
+        if not top_left:
+            img = img.transpose(Image.FLIP_TOP_BOTTOM)   # back to TGA file order, as the engine stores it
+        w, h = img.size
+        alpha = img.getchannel('A')
+        lo, _ = alpha.getextrema()
+        hist = alpha.histogram()
+        alpha_mean = sum(i * n for i, n in enumerate(hist)) / (255.0 * w * h)
+        if fmt == "auto":
+            fmt = "DXT5" if lo < 255 else "DXT1"
+        if fmt not in ("DXT1", "DXT5"):
+            return {"ok": False, "error": f"unsupported fmt {fmt}"}
+        enc = 2 if fmt == "DXT1" else 4
+        levels, cur = [], img
+        while True:
+            levels.append(_dxt_level(cur if fmt == "DXT5" else cur.convert('RGB').convert('RGBA'), fmt))
+            if cur.size == (1, 1):
+                break
+            nw, nh = max(1, cur.size[0] // 2), max(1, cur.size[1] // 2)
+            cur = cur.reduce(2) if cur.size[0] > 1 and cur.size[1] > 1 else cur.resize((nw, nh), Image.BOX)
+        hdr = struct.pack('<IfHHBB', len(levels[0]), alpha_mean, w, h, enc, len(levels)) + bytes(114)
+        blob = hdr + b''.join(levels) + (txi_str.encode('ascii', errors='replace') if txi_str else b'')
+        tmp = Path(str(tpc_path) + '.tmp')
+        tmp.write_bytes(blob)
+        os.replace(tmp, tpc_path)
+        return {"ok": True, "fmt": fmt, "width": w, "height": h, "mips": len(levels), "bytes": len(blob),
+                "alpha_mean": alpha_mean, "txi": bool(txi_str)}
+    except Exception as e:
+        log.error(f"TGA→TPC (DXT) failed: {e}")
+        return {"ok": False, "error": str(e)}
+
+
 def tpc_to_tga(tpc_path: str, tga_path: str) -> bool:
     """
     Convert KotOR TPC texture to TGA.
