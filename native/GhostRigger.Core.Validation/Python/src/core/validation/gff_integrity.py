@@ -274,4 +274,32 @@ def validate_gff_bytes(data: bytes, name: str = "", *,
     return report
 
 
-__all__ = ["GffIntegrityReport", "validate_gff_bytes"]
+def validate_tlk_bytes(data: bytes, name: str = "", *, check_text: bool = True) -> GffIntegrityReport:
+    """Release text gate for a TLK V3.0 talk table: entry table and string ranges in bounds, and no non-English
+    (cp1251 Cyrillic) runs in any string. Foreign-text items carry the strref in ``field``."""
+    b = bytes(data)
+    report = GffIntegrityReport(name=name, size=len(b), file_type=b[:4].decode("latin-1").strip())
+    err = report.structure_errors
+    if len(b) < 20 or b[:8] != b"TLK V3.0":
+        err.append(f"header {b[:8]!r}, expected b'TLK V3.0'")
+        return report
+    lang, count, strings_at = struct.unpack_from("<III", b, 8)
+    report.counts = {"language": lang, "strings": count}
+    if 20 + 40 * count > len(b) or strings_at > len(b):
+        err.append(f"entry table of {count} or string block at {strings_at} runs past the end of the file")
+        return report
+    for i in range(count):
+        off, size = struct.unpack_from("<II", b, 20 + 40 * i + 28)
+        if not size:
+            continue
+        start = strings_at + off
+        if start + size > len(b):
+            err.append(f"strref {i}: text [{start}, {start + size}) past the end of the file")
+            continue
+        if check_text and _NON_LATIN_RUN.search(b[start:start + size]):
+            report.foreign_text.append({"field": i, "label": "strref",
+                                        "text": b[start:start + size].decode("cp1251", "replace")[:120]})
+    return report
+
+
+__all__ = ["GffIntegrityReport", "validate_gff_bytes", "validate_tlk_bytes"]
