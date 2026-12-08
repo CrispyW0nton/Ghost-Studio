@@ -27,6 +27,7 @@ from src.adapters.facial.arkit_performance import (
     normalize_arkit_name,
 )
 from src.core.animation import animation_engine
+from src.core.animation.animation_engine import SuperModelResolver
 from src.core.animation.facial_performance import blend_pose_mappings, pose_to_mapping
 
 Quat = tuple[float, float, float, float]  # x, y, z, w
@@ -88,6 +89,71 @@ def _transpose(a):
     return [[a[c][r] for c in range(3)] for r in range(3)]
 
 
+_LIDS = ("eyellid", "eyerlid")
+# Idle clips the game blinks in; their lid peak is the head's blink.
+_BLINK_CLIPS = ("pause1", "pause2", "pause3", "listen")
+
+
+def _clip_lid_peak(anim: Any) -> float:
+    """Largest closing angle (deg, type-20 orientation about -X) of a clip's lid keys."""
+
+    best = 0.0
+    nodes = getattr(anim, "nodes", None) or ()
+    for node in (nodes.values() if isinstance(nodes, dict) else nodes):
+        if str(getattr(node, "name", "")).casefold() not in _LIDS:
+            continue
+        ctrls = getattr(node, "controllers", None) or ()
+        for ctrl in (ctrls.values() if isinstance(ctrls, dict) else ctrls):
+            if not isinstance(ctrl, Mapping) or ctrl.get("type") != 20:
+                continue
+            for q in ctrl.get("values") or ():
+                if len(q) < 4:
+                    continue
+                x, y, z, w = (float(v) for v in q[:4])
+                if w < 0.0:
+                    x, w = -x, -w
+                s = math.sqrt(x * x + y * y + z * z)
+                if x < 0.0 and s > 1.0e-9:
+                    best = max(best, math.degrees(2.0 * math.atan2(s, w)))
+    return best
+
+
+def lid_close_angle(model: Any, default: float = 40.0) -> float:
+    """Degrees a full blink turns this head's lids: the lid peak of its idle
+    clips (pause1-3 / listen, first found by name through the supermodel chain,
+    as the game resolves them).  Heads differ a lot: retail S_Female03 heads
+    blink at ~21 deg, the S_Female02 / S_Male chains at ~34 deg, heads with big
+    eyeballs at 90-110 deg (KJA lid-class supermodels).  Falls back to the
+    largest lid key of any clip, then to ``default``."""
+
+    game = getattr(model, "game_version", None)
+    game = getattr(game, "value", game)
+    game = str(game) if game else None
+    peaks: dict[str, float] = {}
+    seen, current = set(), model
+    while current is not None and len(seen) < 8:
+        name = str(getattr(current, "name", "") or "").casefold()
+        if name in seen:
+            break
+        seen.add(name)
+        for anim in getattr(current, "animations", None) or ():
+            clip = str(getattr(anim, "name", "") or "").casefold()
+            if clip and clip not in peaks:
+                peaks[clip] = _clip_lid_peak(anim)
+        ref = str(getattr(current, "supermodel", "") or "")
+        current = None
+        if ref.casefold() not in ("", "null", "none"):
+            try:
+                current = SuperModelResolver.load_supermodel(ref, game)
+            except Exception:
+                current = None
+    idle = max((peaks.get(c, 0.0) for c in _BLINK_CLIPS), default=0.0)
+    if idle > 1.0:
+        return idle
+    anywhere = max(peaks.values(), default=0.0)
+    return anywhere if anywhere > 1.0 else float(default)
+
+
 def _clamp_quat(q: Quat, max_angle: float, strength: float) -> Quat:
     x, y, z, w = q
     if w < 0.0:
@@ -111,6 +177,8 @@ class LiveHeadDriver:
         self.head_turn = True
         self.smoothing = 0.45  # 0 = raw, 1 = frozen
         self.max_turn = math.radians(45.0)
+        # A full blink closes the lids as far as this head's own clips do.
+        self.lid_close = math.radians(lid_close_angle(head_model))
         self._baseline: dict[str, float] = {}
         self._neutral_rot: list[list[float]] | None = None
         self._calibrating: list[tuple[list[float], list[float] | None]] | None = None
@@ -238,13 +306,14 @@ class LiveHeadDriver:
             down = (ch.get("browDownLeft", 0.0) + ch.get("browDownRight", 0.0)) * 0.5
             x, y, z = record["position"]
             record["position"] = (x, y, z + 0.005 * inner - 0.004 * down)
-        # Eyelids close by turning down about the eye's left-right axis.
+        # Eyelids close by turning down about the eye's left-right axis, as far
+        # as the head's own blink (lid_close), not one angle for every head.
         for name, side in (("eyeLlid", "Left"), ("eyeRlid", "Right")):
             record = self._record(records, name)
             if record is None:
                 continue
             blink = ch.get("eyeBlink" + side, 0.0)
-            record["rotation"] = _qmul(_axis_angle((1.0, 0.0, 0.0), -math.radians(40.0) * blink),
+            record["rotation"] = _qmul(_axis_angle((1.0, 0.0, 0.0), -self.lid_close * blink),
                                        tuple(record["rotation"]))
         # Eyes: look left/right about +Z, up/down about +X (subject's left is -X).
         for name, side, out_sign in (("eyeLA", "Left", 1.0), ("eyeRA", "Right", -1.0)):

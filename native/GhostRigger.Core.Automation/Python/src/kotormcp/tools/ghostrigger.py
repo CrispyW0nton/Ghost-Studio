@@ -28,6 +28,7 @@ Changes from v2.9:
 from __future__ import annotations
 
 import json
+import logging
 import struct
 from dataclasses import asdict
 from functools import partial
@@ -43,6 +44,8 @@ from kotormcp.ports import (
     ModelParserPort,
 )
 from kotormcp.utils import json_content
+
+log = logging.getLogger(__name__)
 
 # ── Service container ─────────────────────────────────────────────────────────
 
@@ -208,6 +211,20 @@ def get_tools() -> List[Dict[str, Any]]:
                     "height": {"type": "integer", "default": 512, "minimum": 16, "maximum": 4096},
                     "azimuth": {"type": "number", "default": 45, "minimum": -360, "maximum": 360},
                     "elevation": {"type": "number", "default": 30, "minimum": -90, "maximum": 90},
+                    "animation": {
+                        "type": "string",
+                        "description": (
+                            "Optional animation to pose the model with (e.g. a head's "
+                            "'pause1', 'sleep', 'talk'). Found on the model or through its "
+                            "supermodel chain, which is loaded from game / game_path."
+                        ),
+                    },
+                    "anim_time": {
+                        "type": "number",
+                        "default": 0,
+                        "minimum": 0,
+                        "description": "Seconds into 'animation' (clamped to its length).",
+                    },
                     "output_path": {"type": "string"},
                     "overwrite": {
                         "type": "boolean",
@@ -961,6 +978,109 @@ _RENDER_MAX_SIZE = 4096
 _UNSAFE_STEM_CHARS = set('/\\:*?"<>|\x00')
 
 
+class _LocatorModelProvider:
+    """``load_model(resref, game)`` over the render tool's own locator, so a
+    posed render finds supermodels where it found the model (game / game_path)."""
+
+    revision = 0
+
+    def __init__(self, game: Optional[str], game_path: Optional[str], svc: "_Services"):
+        self._game, self._game_path, self._svc = game, game_path, svc
+
+    def load_model(self, resref: str, game: Optional[str] = None):
+        import os  # noqa: PLC0415
+
+        try:
+            return _locate_and_parse(resref, self._game, self._game_path, self._svc)[1]
+        except Exception:
+            pass
+        # A loose folder (no chitin.key) still serves its Override.
+        if self._game_path and resref and os.path.basename(resref) == resref:
+            for sub in ("Override", "override", ""):
+                path = os.path.join(self._game_path, sub, resref + ".mdl")
+                if os.path.isfile(path):
+                    try:
+                        return _locate_and_parse(path, self._game, self._game_path, self._svc)[1]
+                    except Exception:
+                        return None
+        return None
+
+
+_ANIM_PROVIDERS: Dict[Tuple[str, str], _LocatorModelProvider] = {}
+
+
+def _pose_for_animation(model, anim_name: str, arguments: Dict[str, Any], game, game_path, svc):
+    """Evaluate ``anim_name`` (own or inherited through the supermodel chain) at
+    ``anim_time`` seconds. Returns ``(AnimPose, time)``; LookupError if absent."""
+    import math  # noqa: PLC0415
+
+    from src.core.animation.animation_engine import AnimationEngine, SuperModelResolver  # noqa: PLC0415
+
+    try:
+        t = float(arguments.get("anim_time", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        t = 0.0
+    t = max(0.0, t) if math.isfinite(t) else 0.0
+    key = (str(game or ""), str(game_path or ""))
+    provider = _ANIM_PROVIDERS.setdefault(key, _LocatorModelProvider(game, game_path, svc))
+    previous = SuperModelResolver._resource_manager
+    # An explicit game_path wins over a manager the host process configured;
+    # without one, keep the host's manager when it has one.
+    use = provider if (game_path or previous is None) else previous
+    SuperModelResolver.configure(use)
+    try:
+        engine = AnimationEngine(model)
+        if not engine.play(anim_name, loop=False, blend=False):
+            raise LookupError(
+                f"Animation {anim_name!r} not found on {getattr(model, 'name', '?')!r} "
+                f"or its supermodel chain ({getattr(model, 'supermodel', '') or 'none'})"
+            )
+        length = float(getattr(engine.current_animation, "length", 0.0) or 0.0)
+        t = min(t, length) if length > 0 else 0.0
+        engine.seek(t)
+        return engine.evaluate(t), t
+    finally:
+        if previous is not None and previous is not use:
+            SuperModelResolver.configure(previous)
+
+
+def _posed_bounds(model, anim_pose, bounds: Dict[str, float]) -> Tuple[Tuple[float, float, float], Tuple[float, float, float]]:
+    """Rest render bounds carried along by the posed anchor node (head_g, else
+    rootdummy, else the largest mesh), so a clip that moves the whole head
+    (sleep, prone, dead) stays in frame. Extents stay the rest extents."""
+    from src.core.animation.animation_engine import AuroraTransform, _compose_transform  # noqa: PLC0415
+    from src.core.geometry.model_data import _quat_mul, _quat_rotate  # noqa: PLC0415
+
+    lo = tuple(bounds[f"min_{a}"] for a in "xyz")
+    hi = tuple(bounds[f"max_{a}"] for a in "xyz")
+    nodes = list(model.all_nodes())
+    pose_nodes = {str(k).lower(): v for k, v in (getattr(anim_pose, "nodes", None) or {}).items()}
+    rest: Dict[str, Any] = {}
+    posed: Dict[str, Any] = {}
+    for node in nodes:
+        local = AuroraTransform(tuple(float(v) for v in node.position), tuple(float(v) for v in node.rotation))
+        pn = pose_nodes.get(str(node.name).lower())
+        plocal = AuroraTransform(tuple(float(v) for v in pn.position), tuple(float(v) for v in pn.rotation)) if pn else local
+        parent = node.parent.name if getattr(node, "parent", None) is not None else None
+        rest[node.name] = _compose_transform(rest.get(parent), local)
+        posed[node.name] = _compose_transform(posed.get(parent), plocal)
+    by_lower = {str(n.name).lower(): n.name for n in nodes}
+    anchor = by_lower.get("head_g") or by_lower.get("rootdummy")
+    if anchor is None:
+        meshes = [n for n in nodes if getattr(n, "is_mesh", False) and getattr(n, "vertices", None)]
+        if not meshes:
+            return lo, hi
+        anchor = max(meshes, key=lambda n: len(n.vertices)).name
+    r, p = rest[anchor], posed[anchor]
+    rx, ry, rz, rw = r.rotation
+    delta = _quat_mul(p.rotation, (-rx, -ry, -rz, rw))
+    centre = tuple((a + b) * 0.5 for a, b in zip(lo, hi))
+    off = _quat_rotate(delta, tuple(c - q for c, q in zip(centre, r.position)))
+    moved = tuple(q + o for q, o in zip(p.position, off))
+    half = tuple((b - a) * 0.5 for a, b in zip(lo, hi))
+    return tuple(m - h for m, h in zip(moved, half)), tuple(m + h for m, h in zip(moved, half))
+
+
 def _render_view_arguments(arguments: Dict[str, Any]) -> Tuple[int, int, float, float]:
     """Validate render size and camera angles (bounded, finite)."""
     import math  # noqa: PLC0415
@@ -1142,11 +1262,24 @@ async def handle_render_model(arguments: Dict[str, Any]) -> Dict[str, Any]:
             tuple(render_bounds[f"max_{axis}"] for axis in "xyz"),
         )
 
+        anim_name = str(arguments.get("animation") or "").strip()
+        anim_pose, anim_time = None, 0.0
+        if anim_name:
+            try:
+                anim_pose, anim_time = _pose_for_animation(model, anim_name, arguments, game, game_path, svc)
+            except LookupError as exc:
+                return json_content({"error": str(exc)})
+            try:
+                camera.frame_bounds(*_posed_bounds(model, anim_pose, render_bounds))
+            except Exception:
+                log.debug("ghostrigger_render_model: posed framing failed; rest framing kept", exc_info=True)
+
         renderer = GpuRenderer()
         # The current renderer owns a standalone GPU context. Forcing CPU here
         # disables that context; this renderer no longer has a PIL fallback.
         try:
-            img = renderer.render(model, camera, width, height, textures=textures)
+            img = renderer.render(model, camera, width, height, textures=textures,
+                                  anim_pose=anim_pose, anim_time=anim_time, anim_name=anim_name)
             backend = renderer.perf.get("backend", "unknown")
         finally:
             # Each call built its own GL context and never released it: a long-lived
@@ -1184,6 +1317,7 @@ async def handle_render_model(arguments: Dict[str, Any]) -> Dict[str, Any]:
             "width": width,
             "height": height,
             "backend": backend,
+            **({"animation": anim_name, "anim_time": anim_time} if anim_name else {}),
         })
     except FileExistsError:
         return json_content({"error": "Refusing to overwrite existing render output."})
