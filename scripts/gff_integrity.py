@@ -1,0 +1,86 @@
+"""Run Ghost's GFF / DLG integrity gate (structure, dialogue links, non-English text) on files or archive entries.
+
+    python scripts/gff_integrity.py SPEC [SPEC ...] [--game-root DIR] [--json OUT] [--no-text]
+
+SPEC is a GFF file on disk (t3m4.dlg, p_t3m4.utc, ...), or ARCHIVE::RESREF.EXT, or ARCHIVE::*.EXT for every entry of
+that type in a .erf / .mod / .rim / .sav. --game-root resolves DLG scripts against <root>/Override and chitin.key
+(unresolved scripts are reported, not failed: module-local scripts are normal). Exit code 0 = every file PASS, 1 = not.
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+for rel in ("native/GhostRigger.Core.Validation/Python", ""):
+    p = str(ROOT / rel) if rel else str(ROOT)
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+from src.core.validation.gff_integrity import validate_gff_bytes  # noqa: E402
+
+
+def expand(spec: str):
+    if "::" not in spec:
+        path = Path(spec)
+        yield path.name, path.read_bytes()
+        return
+    arc, pattern = spec.split("::", 1)
+    from pykotor.extract.capsule import Capsule
+    pattern = pattern.lower()
+    hits = 0
+    for res in Capsule(arc):
+        name = f"{str(res.resname()).lower()}.{res.restype().extension.lower()}"
+        if fnmatch.fnmatchcase(name, pattern):
+            hits += 1
+            yield f"{Path(arc).name}::{name}", res.data()
+    if not hits:
+        raise SystemExit(f"{spec}: no entry matches")
+
+
+def script_lookup(game_root: str | None):
+    if not game_root:
+        return None
+    root = Path(game_root)
+    override = {p.name.lower() for p in (root / "Override").iterdir()} if (root / "Override").is_dir() else set()
+    chitin = set()
+    if (root / "chitin.key").exists():
+        from pykotor.extract.chitin import Chitin
+        chitin = {str(r.resname()).lower() for r in Chitin(root / "chitin.key") if r.restype().extension.lower() == "ncs"}
+    return lambda name: f"{name}.ncs" in override or name in chitin
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("specs", nargs="+")
+    ap.add_argument("--game-root")
+    ap.add_argument("--json")
+    ap.add_argument("--no-text", action="store_true", help="skip the non-English text check")
+    args = ap.parse_args()
+    exists = script_lookup(args.game_root)
+    reports, failed = [], 0
+    for spec in args.specs:
+        for name, data in expand(spec):
+            r = validate_gff_bytes(data, name, script_exists=exists, check_text=not args.no_text)
+            reports.append(r.to_dict())
+            failed += not r.ok
+            v = r.verdict
+            dlg = f" E{r.dlg.get('entries')}/R{r.dlg.get('replies')} starts {r.dlg.get('starts')}" if r.dlg else ""
+            print(f"{'PASS' if r.ok else 'FAIL'} {name} [{r.file_type} {r.size} B]{dlg} structure={v['structure']}"
+                  f"({len(r.structure_errors)}) links={v['links']}({len(r.link_errors)}) text={v['text']}"
+                  f"({len(r.foreign_text)})" + (f" unresolved_scripts={len(r.unresolved_scripts)}" if exists else ""))
+            for e in (r.structure_errors + r.link_errors)[:3]:
+                print("    ", e)
+            for t in r.foreign_text[:3]:
+                print(f"     text field {t['field']} {t['label']}: {t['text']}")
+    if args.json:
+        Path(args.json).write_text(json.dumps(reports, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(f"{len(reports)} checked, {failed} FAIL")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
