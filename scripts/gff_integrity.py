@@ -32,6 +32,13 @@ def _load(name, rel):
 _gi = _load("ghost_gff_integrity", "src/core/validation/gff_integrity.py")
 validate_gff_bytes, validate_tlk_bytes = _gi.validate_gff_bytes, _gi.validate_tlk_bytes
 
+# Cyrillic FAIL lines must not crash a cp1252 console (UnicodeEncodeError -> exit 1 for the wrong reason).
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 
 def expand(spec: str):
     if "::" not in spec:
