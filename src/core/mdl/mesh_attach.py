@@ -111,6 +111,39 @@ def build_rigid_node(model, parent_name: str, name: str, verts: list, faces: lis
     return node
 
 
+def build_dummy_node(model, parent, name: str, position, template_name: str | None = None):
+    """A dummy NAME at POSITION in PARENT's local space (a marker such as a muzzle), linked under PARENT."""
+    if model.find_node(name) is not None:
+        raise ValueError(f"node {name!r} already exists")
+    template = model.find_node(template_name) if template_name else None
+    if template is None:
+        stack = [model.root_node]
+        while stack and template is None:
+            n = stack.pop()
+            if n is not model.root_node and getattr(n, "is_dummy", False) and not n.is_mesh:
+                template = n
+            stack.extend(n.children or [])
+    if template is None or template.is_mesh:
+        raise ValueError("no plain dummy node to use as a template")
+    node = template.clone_shallow()
+    node.name = name
+    node.children = []
+    node.parent = parent
+    ctl = []
+    for c in template.controllers or []:
+        c = dict(c)
+        if c.get("name") == "position":
+            c["times"], c["values"] = [0.0], [[float(v) for v in position]]
+        elif c.get("name") == "orientation":
+            c["times"], c["values"] = [0.0], [[0.0, 0.0, 0.0, 1.0]]
+        ctl.append(c)
+    node.controllers = ctl
+    node.position = tuple(float(v) for v in position)
+    node.rotation = (0.0, 0.0, 0.0, 1.0)
+    parent.children.append(node)
+    return node
+
+
 def node_offset(mdl: bytes, name: str) -> int:
     """Offset (relative to the 12-byte file header) of the geometry node called NAME."""
     u16 = lambda o: struct.unpack_from("<H", mdl, o)[0]
@@ -141,4 +174,12 @@ def append_rigid_mesh_bytes(source_mdl: bytes, source_mdx: bytes, model, node, w
     span = struct.unpack_from("<I", source_mdl, GEOMETRY_NODE_COUNT_ABS)[0]
     model.root_node.children = [node]
     model.animations = []
+    # clones carry their template's supernode number; number the branch the way the appender will (span + DFS order)
+    order, stack = [], [node]
+    while stack:
+        n = stack.pop(0)
+        order.append(n)
+        stack[:0] = list(n.children or [])
+    for i, n in enumerate(order):
+        n.number = n.index = span + i
     return writer.append_branch_meshes_bytes(source_mdl, source_mdx, model, parent_rel, span)

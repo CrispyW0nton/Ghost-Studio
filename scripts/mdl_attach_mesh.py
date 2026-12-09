@@ -2,9 +2,11 @@
 
     python scripts/mdl_attach_mesh.py SRC.mdl PART.obj OUT.mdl --parent R_lower_arm --name kja_hkwl
         [--mdx SRC.mdx] [--texture p_hk47_01] [--template R_lower_arm] [--shadow] [--rename P_HK47:p_hkwl] [--game K2]
+        [--dummy kja_hkwl_rocket:-0.08,0.014,-0.24 ...]
 
 PART.obj is in the parent node's local space (one UV per corner). --rename OLD:NEW saves the copy under its own model
-name (same length; header, name table and the animation roots that named OLD). OUT.mdx is written next to OUT.mdl.
+name (same length; header, name table and the animation roots that named OLD). --dummy adds a marker node (muzzle, hook)
+under the new mesh at a point of the same local space. OUT.mdx is written next to OUT.mdl.
 Exit 0 = written and read back with the node under its parent and the source's animation count.
 """
 from __future__ import annotations
@@ -40,6 +42,7 @@ def main() -> int:
     ap.add_argument("--shadow", action="store_true", help="let the new mesh cast a shadow (off by default)")
     ap.add_argument("--rename", help="OLD:NEW model name, same length")
     ap.add_argument("--game", default="K2")
+    ap.add_argument("--dummy", action="append", default=[], help="NAME:x,y,z marker under the new mesh")
     a = ap.parse_args()
     from src.core.mdl.mdl_writer import MDLBinaryWriter
     from src.io.mdl_auto_import import load_mdl_auto
@@ -54,6 +57,9 @@ def main() -> int:
     verts, faces, uvs = ma.read_obj(a.obj)
     node = ma.build_rigid_node(model, a.parent, a.name, verts, faces, uvs, texture=a.texture,
                                template_name=a.template, shadow=a.shadow)
+    for spec in a.dummy:
+        dname, xyz = spec.split(":")
+        ma.build_dummy_node(model, node, dname, [float(v) for v in xyz.split(",")])
     mdl, mdx = ma.append_rigid_mesh_bytes(mdl_bytes, mdx_bytes, model, node, MDLBinaryWriter())
     renamed = ""
     if a.rename:
@@ -68,9 +74,10 @@ def main() -> int:
     back = check.find_node(a.name)
     ok = (back is not None and len(back.vertices or []) == len(verts) and len(back.faces or []) == len(faces)
           and back.parent is not None and back.parent.name.lower() == a.parent.lower()
-          and len(check.animations) == anims)
+          and len(check.animations) == anims
+          and all(check.find_node(d.split(":")[0]) is not None for d in a.dummy))
     print(f"attached {a.name} under {a.parent}: {len(verts)} verts, {len(faces)} tris, texture {node.texture}, "
-          f"shadow {node.has_shadow}{renamed} | out {check.name}: {len(mdl)} B mdl, {len(mdx)} B mdx, "
+          f"shadow {node.has_shadow}, {len(a.dummy)} markers{renamed} | out {check.name}: {len(mdl)} B mdl, {len(mdx)} B mdx, "
           f"{len(check.animations)} anims | read-back {'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1
 
