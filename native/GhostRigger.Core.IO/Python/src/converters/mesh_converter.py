@@ -3506,12 +3506,11 @@ def tga_to_tpc(tga_path: str, tpc_path: str, txi_str: str = "", mipmaps: bool = 
         else:
             pixel_data = raw[off:]
 
-        # Flip vertically if origin is top-left (bit 5 of descriptor = 0 means bottom-left)
-        row_sz = w * (bpp//8)
-        rows   = [pixel_data[i*row_sz:(i+1)*row_sz] for i in range(h)]
-        if not (desc & 0x20):  # bottom-left origin
-            rows = list(reversed(rows))
-        pixel_data = b''.join(rows)
+        # Keep the TGA's stored row order. swkotor2.exe ignores the descriptor origin bit and uploads TGA rows in
+        # file order; TPC levels upload in stored order too, so a TPC's first stored row must equal the TGA's first
+        # stored row (READ FROM CODE, 0x009454B0 / 0x00434350; matches shipped mod TGA/TPC pairs). Flipping here
+        # made bottom-left TGAs come out upside down in game.
+        pixel_data = pixel_data[:w * h * (bpp // 8)]
 
         # Convert BGR(A) → RGB(A) and determine TPC encoding
         px = bpp//8
@@ -3537,9 +3536,13 @@ def tga_to_tpc(tga_path: str, tpc_path: str, txi_str: str = "", mipmaps: bool = 
             mips = _gen_mips(bytes(converted), w, h, bpp//8)
 
         # TPC header (128 bytes)
-        total_sz = sum(len(m) for m in mips)
         hdr = bytearray(TPC_HDR)
-        struct.pack_into('<I',hdr,0,total_sz)
+        # +0x00 stays 0: a non-zero value marks a compressed (DXT) payload; shipped uncompressed TPCs carry 0.
+        # +0x04 = alpha mean (mean alpha / 255), which the engine's TGA path computes itself; 1.0 without alpha.
+        alpha_mean = 1.0
+        if enc == TPC_RGBA and w and h:
+            alpha_mean = sum(converted[3::4]) / (255.0 * w * h)
+        struct.pack_into('<f',hdr,4,alpha_mean)
         struct.pack_into('<H',hdr,8,w)
         struct.pack_into('<H',hdr,10,h)
         hdr[12] = enc
