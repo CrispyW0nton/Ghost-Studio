@@ -3,8 +3,10 @@
 - iter_mesh_texture_fields: every mesh node's diffuse texture and lightmap field (32-byte fixed strings), found by walking
   the node tree (same walk as core.stock_modules.stock_module_mdl_patch, standard library only).
 - set_fixed_resref: overwrite one 32-byte field.
-- rename_model: same-length rename of the geometry name (model header +8) and of the matching name-table string(s), so a
-  copy saved under a new resref carries its own name. The MDX holds no names and stays byte-identical.
+- rename_model: same-length rename of the geometry name (model header +8), of the matching name-table string(s) and of
+  every animation root (animation header +88) that named the old model, so a copy saved under a new resref carries its
+  own name and keeps its animations (a character's animations are usually rooted at the model name). The MDX holds no
+  names and stays byte-identical.
 - changed_ranges: byte ranges that differ between two equal-size files (for readback gates).
 """
 from __future__ import annotations
@@ -18,6 +20,8 @@ MODEL_NAME_ABS = BASE + 8
 MODEL_ROOT_OFFSET_ABS = BASE + 40
 NAME_TABLE_OFFSET_ABS = BASE + 80 + 104
 NAME_COUNT_ABS = BASE + 80 + 108
+ANIM_ARRAY_ABS = BASE + 80 + 8
+ANIM_ROOT_OFFSET = 88
 MESH_TEXTURE_OFFSET = 88
 MESH_LIGHTMAP_OFFSET = 120
 FIXED = 32
@@ -50,6 +54,18 @@ def name_table(d: bytes) -> list[tuple[str, int]]:
     for i in range(n if t is not None else 0):
         s = _abs(d, _u32(d, t + 4 * i))
         out.append(("", -1) if s is None else (_cstr(d, s), s))
+    return out
+
+
+def anim_root_fields(d: bytes) -> list[tuple[str, int]]:
+    """(animation root name, absolute offset of its 32-byte field) for every animation header."""
+    arr = _abs(d, _u32(d, ANIM_ARRAY_ABS))
+    n = min(_u32(d, ANIM_ARRAY_ABS + 4), 10000)
+    out = []
+    for i in range(n if arr is not None else 0):
+        a = _abs(d, _u32(d, arr + 4 * i))
+        if a is not None and a + ANIM_ROOT_OFFSET + FIXED <= len(d):
+            out.append((_cstr(d, a + ANIM_ROOT_OFFSET, FIXED), a + ANIM_ROOT_OFFSET))
     return out
 
 
@@ -89,7 +105,8 @@ def set_fixed_resref(buf: bytearray, offset: int, value: str) -> None:
 
 
 def rename_model(buf: bytearray, old: str, new: str) -> list[int]:
-    """Same-length rename: geometry name field + every name-table string equal to old. Returns changed offsets."""
+    """Same-length rename: geometry name field + every name-table string and animation root equal to old.
+    Returns changed offsets."""
     if len(old) != len(new):
         raise ValueError("rename_model needs a same-length name (keeps every offset)")
     if model_name(buf).lower() != old.lower():
@@ -98,6 +115,10 @@ def rename_model(buf: bytearray, old: str, new: str) -> list[int]:
     hits = [MODEL_NAME_ABS]
     for nm, off in name_table(bytes(buf)):
         if off >= 0 and nm.lower() == old.lower():
+            buf[off:off + len(new)] = new.lower().encode("ascii")
+            hits.append(off)
+    for nm, off in anim_root_fields(bytes(buf)):
+        if nm.lower() == old.lower():
             buf[off:off + len(new)] = new.lower().encode("ascii")
             hits.append(off)
     return hits
