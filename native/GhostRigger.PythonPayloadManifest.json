@@ -1351,7 +1351,7 @@
     },
     {
         "project": "GhostRigger.Core.Workflow",
-        "python_file_count": 165,
+        "python_file_count": 166,
         "files": [
             "src\\adapters\\facial\\__init__.py",
             "src\\adapters\\facial\\arkit_performance.py",
@@ -1497,6 +1497,7 @@
             "src\\core\\scripting\\data_authoring.py",
             "src\\core\\scripting\\dialogue_contract.py",
             "src\\core\\scripting\\dialogue_participants.py",
+            "src\\core\\scripting\\ncs_decompiler.py",
             "src\\core\\scripting\\ncs_game_abi.py",
             "src\\core\\scripting\\packaging.py",
             "src\\core\\scripting\\project.py",

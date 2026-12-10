@@ -195,7 +195,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_GAMEDATA",
             "source_path": "src/kotormcp/tools/gamedata.py",
             "packaged_path": "Python/src/kotormcp/tools/gamedata.py",
-            "sha256": "036c805f15350618311845866abf8e5405d84046b34c1a7c322fef1145377270"
+            "sha256": "2f63df364d568e3a2bb086febfd2e9e1e1f4134337514cdec08fc96d788650be"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_GFFDATA",

@@ -8,6 +8,7 @@ Architecture note (Khononov, "Balancing Coupling in Software Design"):
 
 from __future__ import annotations
 
+import re
 from io import BytesIO
 from typing import Any, Dict, List, Optional
 
@@ -60,6 +61,61 @@ def get_tools() -> List[Dict[str, Any]]:
             },
         },
     ]
+
+
+_TEXT_2DA_TOKEN = re.compile(r'"([^"]*)"|(\S+)')
+
+
+class _TextTwoDA:
+    """Lazy reader for ASCII ``2DA V2.0`` tables.
+
+    PyKotor's ``read_2da`` treats every ``2DA `` header as binary ``V2.b`` and
+    raises "The 2DA version that was loaded is not supported" on text tables,
+    which is how large loose Override tables ship (KJA's K2 appearance.2da is a
+    40 MB text file). Rows are split only when a lookup touches them. Blank
+    ``****`` cells read as "" to match the binary reader.
+    """
+
+    def __init__(self, data: bytes):
+        lines = data.decode("windows-1252", errors="replace").splitlines()
+        index = 1
+        while index < len(lines) and (
+            not lines[index].strip() or lines[index].strip().upper().startswith("DEFAULT:")
+        ):
+            index += 1
+        if index >= len(lines):
+            raise ValueError("Text 2DA has no column header line.")
+        self._headers = self._split(lines[index])
+        self._columns = {header: position for position, header in enumerate(self._headers)}
+        self._lines = [line for line in lines[index + 1:] if line.strip()]
+        self._parsed: Dict[int, List[str]] = {}
+
+    @staticmethod
+    def _split(line: str) -> List[str]:
+        return [quoted if quoted or bare == "" else bare for quoted, bare in _TEXT_2DA_TOKEN.findall(line)]
+
+    def get_headers(self) -> List[str]:
+        return list(self._headers)
+
+    def get_height(self) -> int:
+        return len(self._lines)
+
+    def get_cell(self, row: int, header: str) -> str:
+        cells = self._parsed.get(row)
+        if cells is None:
+            cells = self._parsed[row] = self._split(self._lines[row])[1:]  # first token is the row label
+        position = self._columns[header]
+        value = cells[position] if position < len(cells) else ""
+        return "" if value == "****" else value
+
+
+def _read_2da_any(data: bytes):
+    """Binary V2.b through PyKotor, ASCII V2.0 through :class:`_TextTwoDA`."""
+    if data.lstrip(b"\xef\xbb\xbf \t\r\n")[:8] == b"2DA V2.0":
+        return _TextTwoDA(data)
+    from pykotor.resource.formats.twoda.twoda_auto import read_2da  # noqa: PLC0415
+
+    return read_2da(data)
 
 
 def _load_2da_bytes(installation, table_name: str) -> Optional[bytes]:
@@ -150,13 +206,12 @@ async def handle_lookup_2da(arguments: Dict[str, Any]) -> Dict[str, Any]:
     if game is None:
         return json_content({"error": "Specify game (k1/k2)."})
     try:
-        from pykotor.resource.formats.twoda.twoda_auto import read_2da  # noqa: PLC0415
         explicit_path = arguments.get("path")
         installation = load_installation(game, explicit_path)
         data = _load_2da_bytes(installation, inp.table_name)
         if data is None:
             return json_content({"error": f"2DA table '{inp.table_name}' not found."})
-        table = read_2da(data)
+        table = _read_2da_any(data)
         row_index = getattr(inp, "row_index", None)
         column = getattr(inp, "column", None)
         value_search = getattr(inp, "value_search", None)
