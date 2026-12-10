@@ -1,5 +1,10 @@
 # Changes
 
+## 2026-12-10 - Keep explicit installation lookups isolated by path
+
+- BetterArmor reported that a shared KOTOR II engine format let the KotorMCP cache return the main campaign's installation for a K1 campaign lookup.
+- The registry now honors explicit roots independently and keeps the existing default selection for pathless callers. A focused resource lookup test checks both roots in the same session and verifies that a missing explicit root returns an error.
+
 ## 2026-12-07 - Draw large imported modules before running export checks
 
 - Owner: LordVaderCW.
