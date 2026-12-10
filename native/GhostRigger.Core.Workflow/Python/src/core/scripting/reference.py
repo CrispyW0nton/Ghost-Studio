@@ -222,12 +222,23 @@ def inspect_ncs(
     from pykotor.resource.formats.ncs import bytes_ncs, read_ncs
     from src.core.scripting.pykotor_ncs_compiler_fix import compile_nss_verified
     from pykotor.resource.formats.ncs.decompiler import NCSDecompiler
+    from src.core.scripting.ncs_decompiler import (
+        NcsDecompileUnsupported,
+        decompile_ncs_source,
+        describe_ncs_difference,
+    )
 
     target = _game_key(game)
     payload = bytes(data or b"")
     ncs = read_ncs(payload)
     pykotor_game = Game.K1 if target == "K1" else Game.K2
-    source = str(NCSDecompiler(ncs, pykotor_game).decompile() or "")
+    ghost_note = ""
+    try:
+        # GhostStudio's stack-simulating decompiler; PyKotor's only follows the entry block.
+        source = decompile_ncs_source(ncs, game=target)
+    except NcsDecompileUnsupported as exc:
+        ghost_note = f"GhostStudio decompiler fell back to PyKotor ({exc}). "
+        source = str(NCSDecompiler(ncs, pykotor_game).decompile() or "")
     exact = False
     error = ""
     if source.strip() and not verify_recompile:
@@ -244,10 +255,16 @@ def inspect_ncs(
                 )
             )
             exact = rebuilt == payload
+            if not exact:
+                error = "Recompiled bytes differ: " + describe_ncs_difference(
+                    tuple(ncs.instructions), tuple(read_ncs(rebuilt).instructions)
+                )
         except Exception as exc:  # A reconstruction is useful even when it cannot compile.
             error = str(exc).strip() or exc.__class__.__name__
     else:
         error = "The decompiler did not recover readable NWScript source."
+    if error and ghost_note:
+        error = ghost_note + error
     return NcsInspection(
         target,
         str(resref or "script").strip().lower(),

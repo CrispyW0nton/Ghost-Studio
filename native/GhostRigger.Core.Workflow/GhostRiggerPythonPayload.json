@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Workflow",
-    "file_count": 165,
+    "file_count": 166,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -870,6 +870,12 @@
             "sha256": "628f06dda2cff3529d3bc8959920e2b7c906d60ff32734aa6a539296c956d4b5"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_NCS_DECOMPILER",
+            "source_path": "src/core/scripting/ncs_decompiler.py",
+            "packaged_path": "Python/src/core/scripting/ncs_decompiler.py",
+            "sha256": "aae828d7305aff2c57b4bb9f56bb59166f67594c87d05d575ce5b901527d0781"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_NCS_GAME_ABI",
             "source_path": "src/core/scripting/ncs_game_abi.py",
             "packaged_path": "Python/src/core/scripting/ncs_game_abi.py",
@@ -909,7 +915,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_REFERENCE",
             "source_path": "src/core/scripting/reference.py",
             "packaged_path": "Python/src/core/scripting/reference.py",
-            "sha256": "302552f107782e7fbb7a6963fa803229236763e4eec7832f0fed35d6682d9fdd"
+            "sha256": "679987afecb8cf36613f5e8f7897d88436faa1daf7be712abb9edbafb48df94c"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_STUDIO",
