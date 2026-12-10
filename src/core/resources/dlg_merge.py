@@ -158,6 +158,161 @@ def graft(base: GFF, ours: GFF, theirs: GFF, picks: list[str]) -> tuple[GFF, dic
     return merged, mapping
 
 
+_NODE = re.compile(r"^([ER])(\d+)$")
+
+
+def _node_id(text: str) -> tuple[str, int]:
+    m = _NODE.match(text.strip())
+    if not m:
+        raise ValueError(f"bad node {text!r}: use E<i> or R<i>")
+    return m.group(1), int(m.group(2))
+
+
+def transplant(dst: GFF, src: GFF, root: str, attach: list[str], redirect: dict[str, str] | None = None,
+               cut: list[str] | None = None) -> tuple[GFF, dict]:
+    """Copy the SRC node ROOT ("E239") and every SRC node it reaches into a copy of DST, appended to DST's lists.
+
+    Unlike graft(), SRC is any other dialogue (no shared base: Bao-Dur's baodur.dlg chain into his baosaber.dlg
+    cutscene). ATTACH picks DST links ("R21>E1") that are re-pointed at the copied ROOT; their conditions stay.
+    REDIRECT maps a SRC node to an existing DST node ({"E243": "E7"}): SRC links into it lead there instead and it is
+    not copied. CUT names SRC nodes the walk does not enter: links into them are dropped from the copies, so a copied
+    node without links ends the conversation. Every DST node, field and byte outside the re-pointed links stays.
+    Returns (merged, map) with map["E239"] = "E43" style for every copied node.
+    """
+    redirect, cut = {k.strip(): v.strip() for k, v in (redirect or {}).items()}, {c.strip() for c in (cut or [])}
+    merged = copy.deepcopy(dst)
+    start = {k: len(_nodes(merged, k)) for k in LISTS}
+    mapping: dict[str, str] = {}
+    todo = []
+
+    def need(kind: str, idx: int) -> int:
+        key = f"{kind}{idx}"
+        if key in redirect:
+            rk, ri = _node_id(redirect[key])
+            if rk != kind or ri >= start[kind]:
+                raise ValueError(f"redirect {key} -> {redirect[key]}: not an existing DST {kind} node")
+            return ri
+        if key not in mapping:
+            new_idx = start[kind] + sum(1 for v in mapping.values() if v[0] == kind)
+            mapping[key] = f"{kind}{new_idx}"
+            todo.append((kind, idx, new_idx))
+        return int(mapping[key][1:])
+
+    rk, ri = _node_id(root)
+    if f"{rk}{ri}" in redirect or f"{rk}{ri}" in cut:
+        raise ValueError(f"root {root} is redirected or cut")
+    root_new = need(rk, ri)
+    new_nodes: dict[str, list] = {"E": [], "R": []}
+    while todo:
+        kind, idx, new_idx = todo.pop(0)
+        node = copy.deepcopy(_nodes(src, kind).at(idx))
+        node.struct_id = new_idx
+        link_list, target = LISTS[kind][1], LISTS[kind][2]
+        if node.exists(link_list):
+            kept = GFFList()
+            for s in node.get_list(link_list):
+                if f"{target}{s.get_uint32('Index')}" in cut:
+                    continue
+                s.set_uint32("Index", need(target, s.get_uint32("Index")))
+                s.struct_id = len(kept)  # a link's struct id is its list position
+                kept.append(s)
+            node.set_list(link_list, kept)
+        new_nodes[kind].append((new_idx, node))
+    for kind in LISTS:
+        lst = _nodes(merged, kind)
+        for new_idx, node in sorted(new_nodes[kind], key=lambda x: x[0]):
+            assert new_idx == len(lst), (kind, new_idx, len(lst))
+            lst.append(node)
+        merged.root.set_list(LISTS[kind][0], lst)
+    for pick in attach:
+        m = _PICK.match(pick.strip())
+        if not m or LISTS[m.group(1)][2] != m.group(3):
+            raise ValueError(f"bad attach {pick!r}: use E<i>>R<j> or R<i>>E<j>")
+        pk, pi, tk, ti = m.group(1), int(m.group(2)), m.group(3), int(m.group(4))
+        if tk != rk:
+            raise ValueError(f"attach {pick}: ROOT {root} is not a {tk} node")
+        parent = _nodes(merged, pk).at(pi)
+        lst = parent.get_list(LISTS[pk][1])
+        hits = [s for s in lst if s.get_uint32("Index") == ti]
+        if len(hits) != 1:
+            raise ValueError(f"attach {pick}: DST {pk}{pi} has {len(hits)} links to {tk}{ti}, need exactly 1")
+        hits[0].set_uint32("Index", root_new)
+        parent.set_list(LISTS[pk][1], lst)
+    _check_links(merged)
+    return merged, mapping
+
+
+def add_condition(gff: GFF, pick: str, script: str, negate: bool = False, params: tuple = (), param_str: str = "") -> str:
+    """Add SCRIPT as the second condition (Active2, AND) of the link PICK ("E67>R279") in place; the first stays.
+
+    Refuses when the link already has a second condition. Returns the link as text after the change.
+    """
+    from pykotor.common.misc import ResRef
+    m = _PICK.match(pick.strip())
+    if not m or LISTS[m.group(1)][2] != m.group(3):
+        raise ValueError(f"bad link {pick!r}: use E<i>>R<j> or R<i>>E<j>")
+    pk, pi, ti = m.group(1), int(m.group(2)), int(m.group(4))
+    parent = _nodes(gff, pk).at(pi)
+    lst = parent.get_list(LISTS[pk][1])
+    hits = [s for s in lst if s.get_uint32("Index") == ti]
+    if len(hits) != 1:
+        raise ValueError(f"{pick}: {len(hits)} links, need exactly 1")
+    s = hits[0]
+    if s.exists("Active2") and str(s.get_resref("Active2")):
+        raise ValueError(f"{pick} already has a second condition {s.get_resref('Active2')}")
+    s.set_resref("Active2", ResRef(script))
+    s.set_uint8("Not2", 1 if negate else 0)
+    for i in range(5):
+        s.set_int32(f"Param{i + 1}b", int(params[i]) if i < len(params) else 0)
+    s.set_string("ParamStrB", param_str)
+    s.set_int32("Logic", 0)  # 0 = AND, as in TSL's own two-condition links
+    parent.set_list(LISTS[pk][1], lst)
+    return _link_text(s, m.group(3))
+
+
+def add_link(gff: GFF, pick: str, script: str = "", negate: bool = False, params: tuple = (), param_str: str = "",
+             position: int = 0) -> str:
+    """Add the link PICK ("R279>E242") at POSITION of its parent's link list, in place, with SCRIPT as its condition.
+
+    The new link copies the field layout of a link already in the file (so the field set and types match the file) and
+    clears its second condition. The engine takes the first entry link whose condition passes, so a conditional link at
+    position 0 overrides the ones after it. Refuses when the link already exists. Returns the link as text.
+    """
+    from pykotor.common.misc import ResRef
+    m = _PICK.match(pick.strip())
+    if not m or LISTS[m.group(1)][2] != m.group(3):
+        raise ValueError(f"bad link {pick!r}: use E<i>>R<j> or R<i>>E<j>")
+    pk, pi, tk, ti = m.group(1), int(m.group(2)), m.group(3), int(m.group(4))
+    if ti >= len(_nodes(gff, tk)):
+        raise ValueError(f"{pick}: {tk}{ti} does not exist")
+    parent = _nodes(gff, pk).at(pi)
+    lst = parent.get_list(LISTS[pk][1])
+    if any(s.get_uint32("Index") == ti for s in lst):
+        raise ValueError(f"{pick} already exists")
+    template = next((s for n in _nodes(gff, pk) for s in n.get_list(LISTS[pk][1])), None)
+    if template is None:
+        raise ValueError(f"no {LISTS[pk][1]} link in the file to copy the layout from")
+    s = copy.deepcopy(template)
+    s.set_uint32("Index", ti)
+    s.set_resref("Active", ResRef(script))
+    s.set_uint8("Not", 1 if negate else 0)
+    for i in range(5):
+        s.set_int32(f"Param{i + 1}", int(params[i]) if i < len(params) else 0)
+        if s.exists(f"Param{i + 1}b"):
+            s.set_int32(f"Param{i + 1}b", 0)
+    s.set_string("ParamStrA", param_str)
+    for label, setter, value in (("Active2", "set_resref", ResRef("")), ("Not2", "set_uint8", 0), ("ParamStrB", "set_string", ""),
+                                 ("Logic", "set_int32", 0), ("IsChild", "set_uint8", 0)):
+        if s.exists(label):
+            getattr(s, setter)(label, value)
+    lst.insert(min(position, len(lst)), s)
+    for j, link in enumerate(lst):
+        link.struct_id = j  # a link's struct id is its list position
+    parent.set_list(LISTS[pk][1], lst)
+    _check_links(gff)
+    return _link_text(s, tk)
+
+
 def _check_links(gff: GFF) -> None:
     n = {k: len(_nodes(gff, k)) for k in LISTS}
     for kind, (_name, link_list, target) in LISTS.items():
