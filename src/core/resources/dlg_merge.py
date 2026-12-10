@@ -270,6 +270,49 @@ def add_condition(gff: GFF, pick: str, script: str, negate: bool = False, params
     return _link_text(s, m.group(3))
 
 
+def add_link(gff: GFF, pick: str, script: str = "", negate: bool = False, params: tuple = (), param_str: str = "",
+             position: int = 0) -> str:
+    """Add the link PICK ("R279>E242") at POSITION of its parent's link list, in place, with SCRIPT as its condition.
+
+    The new link copies the field layout of a link already in the file (so the field set and types match the file) and
+    clears its second condition. The engine takes the first entry link whose condition passes, so a conditional link at
+    position 0 overrides the ones after it. Refuses when the link already exists. Returns the link as text.
+    """
+    from pykotor.common.misc import ResRef
+    m = _PICK.match(pick.strip())
+    if not m or LISTS[m.group(1)][2] != m.group(3):
+        raise ValueError(f"bad link {pick!r}: use E<i>>R<j> or R<i>>E<j>")
+    pk, pi, tk, ti = m.group(1), int(m.group(2)), m.group(3), int(m.group(4))
+    if ti >= len(_nodes(gff, tk)):
+        raise ValueError(f"{pick}: {tk}{ti} does not exist")
+    parent = _nodes(gff, pk).at(pi)
+    lst = parent.get_list(LISTS[pk][1])
+    if any(s.get_uint32("Index") == ti for s in lst):
+        raise ValueError(f"{pick} already exists")
+    template = next((s for n in _nodes(gff, pk) for s in n.get_list(LISTS[pk][1])), None)
+    if template is None:
+        raise ValueError(f"no {LISTS[pk][1]} link in the file to copy the layout from")
+    s = copy.deepcopy(template)
+    s.set_uint32("Index", ti)
+    s.set_resref("Active", ResRef(script))
+    s.set_uint8("Not", 1 if negate else 0)
+    for i in range(5):
+        s.set_int32(f"Param{i + 1}", int(params[i]) if i < len(params) else 0)
+        if s.exists(f"Param{i + 1}b"):
+            s.set_int32(f"Param{i + 1}b", 0)
+    s.set_string("ParamStrA", param_str)
+    for label, setter, value in (("Active2", "set_resref", ResRef("")), ("Not2", "set_uint8", 0), ("ParamStrB", "set_string", ""),
+                                 ("Logic", "set_int32", 0), ("IsChild", "set_uint8", 0)):
+        if s.exists(label):
+            getattr(s, setter)(label, value)
+    lst.insert(min(position, len(lst)), s)
+    for j, link in enumerate(lst):
+        link.struct_id = j  # a link's struct id is its list position
+    parent.set_list(LISTS[pk][1], lst)
+    _check_links(gff)
+    return _link_text(s, tk)
+
+
 def _check_links(gff: GFF) -> None:
     n = {k: len(_nodes(gff, k)) for k in LISTS}
     for kind, (_name, link_list, target) in LISTS.items():

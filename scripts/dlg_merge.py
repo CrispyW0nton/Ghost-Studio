@@ -7,6 +7,8 @@ Also: transplant a node chain from another .dlg, and add a second condition to a
                                 [--redirect E243=E7 ...] [--cut R321 ...]
     python scripts/dlg_merge.py condition DLG OUT.dlg --link E67>R279 --script c_glob_bool_set [--not] [--str NAME]
                                 [--param N ...] [--link ...]
+    python scripts/dlg_merge.py link DLG OUT.dlg --link R279>E242 [--script c_glob_bool_set] [--not] [--str NAME]
+                                [--param N ...] [--pos 0]
 
 BASE = the common ancestor (e.g. TSLRCM English), OURS = the file we ship, THEIRS = a mod built on BASE (e.g. M4-78EP).
 "diff" prints one line per node either side changed against BASE (CONFLICT rows first). "graft" copies each picked THEIRS
@@ -15,7 +17,8 @@ GFF integrity gate (structure / links / non-English text) on it. Exit code 0 = w
 "transplant" copies SRC node --root and every SRC node it reaches (another dialogue, no shared base) to the end of DST's
 lists; each --attach DST link is re-pointed at the copy, --redirect sends SRC links into a node to an existing DST node
 instead, --cut drops SRC links into a node (the copy then ends there). "condition" adds a second condition (AND) to each
---link. Both write OUT and run the same gate.
+--link. "link" adds a new link (first by default, with an optional condition): the engine takes the first entry link
+whose condition passes. Each writes OUT and runs the same gate.
 Follow-up adjustments (text, conditions) go through scripts/gff_text_patch.py or the dialogue editor.
 """
 from __future__ import annotations
@@ -45,7 +48,7 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=("diff", "graft", "transplant", "condition"))
+    ap.add_argument("mode", choices=("diff", "graft", "transplant", "condition", "link"))
     ap.add_argument("files", nargs="+")
     ap.add_argument("--take", action="append", default=[], help="THEIRS link to graft, e.g. E40>R501")
     ap.add_argument("--root", help="transplant: SRC node to copy, e.g. E239")
@@ -57,6 +60,7 @@ def main() -> int:
     ap.add_argument("--not", dest="negate", action="store_true", help="condition: negate it")
     ap.add_argument("--str", dest="param_str", default="", help="condition: string parameter")
     ap.add_argument("--param", action="append", default=[], type=int, help="condition: int parameters 1..5")
+    ap.add_argument("--pos", type=int, default=0, help="link: position in the parent's link list (default first)")
     a = ap.parse_args()
     dm = _load("ghost_dlg_merge", "src/core/resources/dlg_merge.py")
     if a.mode in ("diff", "graft"):
@@ -84,6 +88,13 @@ def main() -> int:
         print(f"transplanted {a.root} ({len(mapping)} nodes) at", ", ".join(a.attach),
               "| SRC -> OUT nodes:", " ".join(f"{k}->{v}" for k, v in mapping.items()))
         return _gate(a.files[2])
+    if a.mode == "link":
+        if len(a.files) != 2 or len(a.link) != 1:
+            ap.error("link needs DLG OUT and one --link")
+        gff = dm.load(Path(a.files[0]).read_bytes())
+        print("linked", dm.add_link(gff, a.link[0], a.script or "", a.negate, tuple(a.param), a.param_str, a.pos))
+        Path(a.files[1]).write_bytes(dm.dump(gff))
+        return _gate(a.files[1])
     if len(a.files) != 2 or not a.link or not a.script:
         ap.error("condition needs DLG OUT, --link and --script")
     gff = dm.load(Path(a.files[0]).read_bytes())
