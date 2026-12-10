@@ -376,6 +376,7 @@ class PyKotorRegistryAdapter(InstallationRegistryPort):
 
     def __init__(self) -> None:
         self._cache: Dict[Any, InstallationPort] = {}
+        self._path_cache: Dict[Tuple[Any, str], InstallationPort] = {}
 
     def resolve(self, label: Optional[str]) -> Optional[Any]:
         if not _PYKOTOR_AVAILABLE or label is None:
@@ -390,13 +391,23 @@ class PyKotorRegistryAdapter(InstallationRegistryPort):
         if not _PYKOTOR_AVAILABLE:
             raise ImportError("pykotor is not installed. Install with: pip install pykotor>=2.3.1")
 
+        if explicit_path:
+            candidate = CaseAwarePath(explicit_path).expanduser().resolve()
+            if not candidate.is_dir():
+                raise ValueError(f"Installation directory does not exist: {candidate}")
+            adapter = self._load_path(game, candidate)
+            # An explicit lookup must serve that root without changing the
+            # existing pathless selection for other tools in this session.
+            self._cache.setdefault(game, adapter)
+            return adapter
+
         cached = self._cache.get(game)
         if cached is not None:
             return cached
 
-        for candidate in self._iter_candidates(game, explicit_path):
+        for candidate in self._iter_candidates(game, None):
             if candidate.is_dir():
-                adapter = InstallationAdapter(Installation(candidate), game)
+                adapter = self._load_path(game, candidate)
                 self._cache[game] = adapter
                 return adapter
 
@@ -407,8 +418,17 @@ class PyKotorRegistryAdapter(InstallationRegistryPort):
             f"Set {primary_env} or provide an explicit path."
         )
 
+    def _load_path(self, game: Any, candidate: Path) -> InstallationPort:
+        key = (game, os.path.normcase(str(candidate.resolve())))
+        adapter = self._path_cache.get(key)
+        if adapter is None:
+            adapter = InstallationAdapter(Installation(candidate), game)
+            self._path_cache[key] = adapter
+        return adapter
+
     def clear(self) -> None:
         self._cache.clear()
+        self._path_cache.clear()
 
     def iter_candidate_paths(self, game: Any, explicit: Optional[str]) -> Iterator:
         """Public alias for _iter_candidates (used by installation tools)."""

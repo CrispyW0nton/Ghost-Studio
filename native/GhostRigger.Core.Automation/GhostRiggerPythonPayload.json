@@ -87,7 +87,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_ADAPTERS",
             "source_path": "src/kotormcp/adapters.py",
             "packaged_path": "Python/src/kotormcp/adapters.py",
-            "sha256": "af60ce4a4a804c151006b442c703bf0796520279d778d16f358e57beaf14979e"
+            "sha256": "9e3d30a80e3c1d88ae20be7e699e8edb0ba854361e96ce624b21b97b5edca365"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_ADAPTERS_DECOMPILE",
@@ -147,7 +147,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_INIT",
             "source_path": "src/kotormcp/tools/__init__.py",
             "packaged_path": "Python/src/kotormcp/tools/__init__.py",
-            "sha256": "01d07d049370b4a9f6d600984e11a5e02349632823cbae9a52c9e4319057b6dd"
+            "sha256": "d0fbac9bcc54414cd19c444e75f7225885d6158a1307ace291e7e74fc374c360"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_ARCHIVES",
@@ -201,13 +201,13 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_GFFDATA",
             "source_path": "src/kotormcp/tools/gffdata.py",
             "packaged_path": "Python/src/kotormcp/tools/gffdata.py",
-            "sha256": "041f4332e5eff2399fbd36f7ddf13fc823aa94e24deded6c3d8cfbdb87e58f54"
+            "sha256": "99130bb02df048de4017528c2082d8f64f714f678150df527afbcc588979da08"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_GHOSTRIGGER",
             "source_path": "src/kotormcp/tools/ghostrigger.py",
             "packaged_path": "Python/src/kotormcp/tools/ghostrigger.py",
-            "sha256": "65aab50545543896b91a2caf8e1afad5a9dd98305477d7cc892c1e00bf02238f"
+            "sha256": "febdb93286d003edf5cc6f9d1e754d4320bee2f843a99df64f840f3e54cd2f55"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_GHOSTRIGGER_TOOLS",

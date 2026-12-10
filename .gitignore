@@ -67,6 +67,7 @@ native/GhostRigger.Core.IO.MDL/**/*.py[cod]
 !/tests/test_restore_k2_manual_warp_candidate.py
 !/tests/test_mcp_full_scan.py
 !/tests/test_mcp_resource_exposure.py
+!/tests/test_kotormcp_installation_paths.py
 !/tests/test_mcp_textures.py
 !/tests/test_mcp_skinning.py
 !/tests/test_pbr_export_pipeline.py
