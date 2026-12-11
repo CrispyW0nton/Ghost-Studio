@@ -1,7 +1,7 @@
 [
     {
         "project": "GhostRigger.Core.Automation",
-        "python_file_count": 53,
+        "python_file_count": 55,
         "files": [
             "src\\adapters\\scripts\\__init__.py",
             "src\\adapters\\scripts\\unavailable_compiler.py",
@@ -45,9 +45,11 @@
             "src\\kotormcp\\tools\\legacy_ghostscripter.py",
             "src\\kotormcp\\tools\\level_export.py",
             "src\\kotormcp\\tools\\map_studio.py",
+            "src\\kotormcp\\tools\\mdl_layout.py",
             "src\\kotormcp\\tools\\modules.py",
             "src\\kotormcp\\tools\\quest.py",
             "src\\kotormcp\\tools\\refs.py",
+            "src\\kotormcp\\tools\\release.py",
             "src\\kotormcp\\tools\\resource.py",
             "src\\kotormcp\\tools\\retargeting.py",
             "src\\kotormcp\\tools\\walkmesh.py",

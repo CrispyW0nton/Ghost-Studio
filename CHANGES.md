@@ -1,5 +1,20 @@
 # Changes
 
+## 2026-12-11 - Patcher packages merge instead of replace
+
+- Owner: CrispyW0nton.
+- Build's patcher package now merges GFF files that gain fields or list entries (merchant items, feats, new dialogue
+  lines and replies) using PyKotor's GFF diff, and writes vector fields and multi-line text in the patchers' own codes.
+- New 2DA rows that GFF fields point at, and new dialogue lines that links point at, are tied together with
+  2DAMEMORY tokens, so they still connect when another mod has added rows or lines first. New dialogue lines are
+  added leaves-first; lines that link to each other in a loop are refused.
+- Before a package is offered, every 2DA and GFF patch is replayed on the game's own copy, as HoloPatcher reads
+  changes.ini, and the package is refused unless each result matches the modder's file. Removed fields and list
+  entries are refused with the field named.
+- Agents: MCP tool `ghoststudio_patcher_package`, also `python scripts/ghost.py call ghoststudio_patcher_package`.
+- Checked on real KOTOR II files: a new appearance row, a creature linked to it with a new feat, a new creature, a
+  merchant item and a two-line dialogue branch all rebuilt exactly. Not yet installed with HoloPatcher itself.
+
 ## 2026-12-11 - UV editor, in-game graphics, 3D cutscenes and quest scripts
 
 - Owner: CrispyW0nton.

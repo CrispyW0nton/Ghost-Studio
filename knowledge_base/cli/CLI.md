@@ -661,6 +661,7 @@ same MCP tools an agent uses (`ghoststudio_map_*`), so the CLI, MCP clients and 
 |---|---|
 | `tools [words]` | List MCP tools whose name or summary has all the words. |
 | `call <tool> [json \| @file.json]` | Run any MCP tool with JSON arguments. |
+| `call ghoststudio_patcher_package '{...}'` | Build a merging HoloPatcher package (`project_folder`, `game_folder`, optional `output_dir`); refused unless every patch rebuilds the mod's files. |
 | `map commands [words]` | The Map Studio commands agents may run (217 today), with parameters. |
 | `map new <level.kmap> <name> [K1\|K2] [room\|hall\|doorway\|terrain\|none]` | New level file, optionally with a starter room or terrain patch. Refuses an existing file. |
 | `map look <level.kmap>` | Rooms, objects, lights, walkmesh and terrain state, and problems. |

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import configparser
+import contextlib
 import io
+import itertools
+import re
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePath, PureWindowsPath
 from typing import Any
 
 from pykotor.resource.formats.gff import GFFFieldType, read_gff
+from pykotor.resource.formats.twoda import read_2da
 
 from src.core.scripting.data_authoring import TalkTableDocument, TwoDADocument
 
@@ -33,9 +37,222 @@ def _ini() -> configparser.ConfigParser:
 
 def _text(value: Any) -> str:
     text = str(value)
-    if "\n" in text or "\r" in text or "\x00" in text:
-        raise ValueError("Multiline or binary values cannot be represented safely in changes.ini.")
-    return text
+    if "\x00" in text:
+        raise ValueError("Binary values cannot be represented safely in changes.ini.")
+    return text.replace("\r", "<#CR#>").replace("\n", "<#LF#>")  # the patchers' own line-break codes
+
+
+_INTS = {GFFFieldType.UInt8, GFFFieldType.Int8, GFFFieldType.UInt16, GFFFieldType.Int16, GFFFieldType.UInt32,
+         GFFFieldType.Int32, GFFFieldType.UInt64, GFFFieldType.Int64}
+# Dialogue link lists and the node list their Index points into.
+_LINK_LISTS = {"RepliesList": "ReplyList", "EntriesList": "EntryList", "StartingList": "EntryList"}
+
+
+class _Links:
+    """2DAMEMORY tokens, so new rows and dialogue lines are found wherever the patcher puts them."""
+
+    def __init__(self, parser: configparser.ConfigParser) -> None:
+        from pykotor.extract.twoda import TwoDARegistry
+
+        TwoDARegistry.init_metadata()
+        # GFF field label -> the 2DA its number indexes, from PyKotor's engine-derived map.
+        self.fields = {label: ident.resname.casefold() for label, ident in TwoDARegistry._GFF_FIELD_TO_2DA.items()}
+        self.parser = parser
+        self.counter = itertools.count()
+        self.rows: dict[tuple[str, int], str] = {}  # (table, row) appended by this package -> its AddRow section
+        self._row_tokens: dict[tuple[str, int], int] = {}
+
+    def row(self, ext: str, label: str, value: int) -> int | None:
+        table = self.fields.get(label)
+        if table is None or (label == "Appearance" and ext != "utp"):
+            return None  # shortcut: a bare "Appearance" is linked only in placeables; doors use other tables
+        key = (table, value)
+        if key not in self.rows:
+            return None
+        if key not in self._row_tokens:
+            token = self._row_tokens[key] = next(self.counter)
+            self.parser[self.rows[key]][f"2DAMEMORY{token}"] = "RowIndex"
+        return self._row_tokens[key]
+
+
+def _int_token(label: str, parent_list: str, value: int, ext: str, tokens: dict[int, str], links: _Links,
+               nodes: dict[tuple[str, int], int], changed: bool) -> str | None:
+    """The token to write instead of a number that points at something this package adds."""
+    if label.casefold() in {"strref", "stringref"} and value in tokens:
+        return tokens[value]
+    if not changed:
+        return None
+    if label == "Index" and (target := _LINK_LISTS.get(parent_list)) and (target, value) in nodes:
+        return f"2DAMEMORY{nodes[target, value]}"
+    token = links.row(ext, label, value)
+    return None if token is None else f"2DAMEMORY{token}"
+
+
+def _dialogue_nodes(old: Any, new: Any, links: _Links) -> dict[tuple[str, int], int]:
+    """A token for each new dialogue line; the patcher stores the index the line lands on."""
+    nodes = {}
+    for name in ("EntryList", "ReplyList"):
+        start, end = (len(gff.root.get_list(name)) if gff.root.exists(name) else 0 for gff in (old, new))
+        for index in range(start, end):
+            nodes[name, index] = next(links.counter)
+    return nodes
+
+
+def _gff_additions(filename: str, ext: str, before: bytes, after: bytes, tokens: dict[int, str], links: _Links,
+                   nodes: dict[tuple[str, int], int]) -> tuple[list[str], dict[str, dict[str, str]]]:
+    """AddField sections for new fields and list entries, in an order the patcher can apply."""
+    from pykotor.common.language import LocalizedString
+    from pykotor.tslpatcher.diff.analyzers import GFFDiffAnalyzer  # before writer: PyKotor's imports are circular
+    from pykotor.tslpatcher import writer
+    from pykotor.tslpatcher.mods.gff import (AddFieldGFF, AddStructToListGFF, FieldValue2DAMemory,
+                                             FieldValueConstant, FieldValueTLKMemory, LocalizedStringDelta)
+
+    analyzer = GFFDiffAnalyzer()
+    diff = analyzer.analyze(before, after, filename)
+    adds = [m for m in (diff.modifiers if diff else ()) if isinstance(m, (AddFieldGFF, AddStructToListGFF))]
+    stem = re.sub(r"\W", "_", filename)
+    names = itertools.count()
+    node_tokens = set(nodes.values())
+
+    def walk(mod: Any, parent_list: str, nested: bool) -> set[int]:
+        """Name the section and swap tokens in; return the new dialogue lines it links to."""
+        mod.identifier = f"{stem}_add{next(names)}"
+        if nested:
+            mod.path = PureWindowsPath()  # nested sections sit inside their parent
+        kind = getattr(mod, "field_type", GFFFieldType.Struct)
+        label = getattr(mod, "label", "")
+        stored = getattr(mod.value, "stored", None)
+        if isinstance(mod, AddFieldGFF) and not mod.modifiers:
+            # A whole new struct or list field: PyKotor's diff leaves out its contents.
+            if kind == GFFFieldType.Struct:
+                analyzer._add_all_struct_fields(stored, mod, PurePath())
+            elif kind == GFFFieldType.List:
+                for item in stored:
+                    entry = AddStructToListGFF("", FieldValueConstant(item), "", None, [])
+                    analyzer._add_all_struct_fields(item, entry, PurePath())
+                    mod.modifiers.append(entry)
+        needs: set[int] = set()
+        if isinstance(stored, LocalizedString) and stored.stringref in tokens:
+            delta = LocalizedStringDelta(FieldValueTLKMemory(int(tokens[stored.stringref][6:])))
+            for language, gender, text in stored:
+                delta.set_data(language, gender, text)
+            mod.value = FieldValueConstant(delta)
+        elif kind in _INTS and isinstance(stored, int):
+            if hit := _int_token(label, parent_list, stored, ext, tokens, links, nodes, True):
+                number = int(hit[6:] if hit.startswith("StrRef") else hit[9:])
+                mod.value = (FieldValueTLKMemory if hit.startswith("StrRef") else FieldValue2DAMemory)(number)
+                needs |= {number} & node_tokens if hit.startswith("2DA") else set()
+        inner = label if kind == GFFFieldType.List else parent_list
+        for child in mod.modifiers:
+            if isinstance(child, (AddFieldGFF, AddStructToListGFF)):
+                needs |= walk(child, inner, True)
+        return needs
+
+    pending, rest, seen = [], [], dict.fromkeys(("EntryList", "ReplyList"), 0)
+    first = {name: min((i for (n, i) in nodes if n == name), default=0) for name in seen}
+    for mod in adds:
+        parts = mod.path.parts
+        is_list = isinstance(mod, AddStructToListGFF)
+        needs = walk(mod, parts[-1] if is_list and parts else
+                     (parts[-2] if len(parts) >= 2 and parts[-1].isdigit() else ""), False)
+        if is_list and len(parts) == 1 and (parts[0], first.get(parts[0], 0) + seen.get(parts[0], 0)) in nodes:
+            mod.index_to_token = nodes[parts[0], first[parts[0]] + seen[parts[0]]]
+            seen[parts[0]] += 1
+            pending.append((mod, needs))
+        else:
+            rest.append(mod)
+    # New lines go in before anything links to them; leaves first, so each link's target already exists.
+    ordered, done = [], set()
+    while pending:
+        ready = [item for item in pending if item[1] <= done]
+        if not ready:
+            raise ValueError("new dialogue lines link to each other in a loop, which a patcher cannot add. "
+                             "Break the loop with a link to an existing line, or ship the dialogue whole.")
+        for mod, _needs in ready:
+            ordered.append(mod)
+            done.add(mod.index_to_token)
+        pending = [item for item in pending if item not in ready]
+    ordered += sorted(rest, key=lambda mod: str(mod.path))
+
+    class Writer(writer.TSLPatcherINISerializer):
+        _format_ini_value = staticmethod(_text)  # no quote wrapping: the patchers keep quotes as text
+
+    escape, writer.escape_ini_value = writer.escape_ini_value, str  # its backslash codes are not what patchers read
+    try:
+        lines = [line for mod in ordered for line in Writer()._serialize_addfield_section(mod, mod.identifier)]
+    finally:
+        writer.escape_ini_value = escape
+    fragment = _ini()
+    fragment.read_string("\n".join(lines))
+    return [mod.identifier for mod in ordered], {name: dict(fragment[name]) for name in fragment.sections()}
+
+
+def _flat(kind: str, blob: bytes) -> dict[str, Any]:
+    """Comparable contents of a 2DA or GFF."""
+    if kind == "2da":
+        table = read_2da(blob)
+        out: dict[str, Any] = {"rows": table.get_height()}
+        for row in range(table.get_height()):
+            out[f"{row}"] = table.get_label(row)
+            for header in table.get_headers():
+                out[f"{row}:{header}"] = table.get_cell(row, header).replace("****", "")
+        return out
+    gff = read_gff(blob)
+    out = {"": (gff.content, gff.root.struct_id)}
+    for path, field_type, value in gff_fields(gff.root):
+        if field_type == GFFFieldType.Struct:
+            value = value.struct_id
+        elif field_type == GFFFieldType.List:
+            value = tuple(item.struct_id for item in value)
+        elif field_type == GFFFieldType.LocalizedString:
+            value = (value.stringref, sorted(value.to_dict()["substrings"].items()))
+        elif field_type in {GFFFieldType.Single, GFFFieldType.Double}:
+            value = round(value, 4)
+        elif field_type in {GFFFieldType.Vector3, GFFFieldType.Vector4}:
+            value = tuple(round(getattr(value, axis), 4) for axis in "xyzw" if hasattr(value, axis))
+        elif field_type == GFFFieldType.ResRef:
+            value = str(value).casefold()
+        out[path] = (field_type, value)
+    return out
+
+
+def _prove(changes_ini: str, proofs: list[tuple[str, bytes, bytes]], tokens: dict[int, str], game: str) -> int:
+    """Apply every 2DA and GFF patch to the game's copy in memory, as HoloPatcher would.
+
+    Refuses unless each result matches the modder's file, so a merge never installs something else.
+    """
+    from pykotor.common.misc import Game
+    from pykotor.tslpatcher.config import PatcherConfig
+    from pykotor.tslpatcher.logger import PatchLogger
+    from pykotor.tslpatcher.memory import PatcherMemory
+    from pykotor.tslpatcher.reader import ConfigReader
+
+    ini = configparser.ConfigParser(delimiters=("=",), allow_no_value=True, strict=False, interpolation=None,
+                                    inline_comment_prefixes=(";", "#"))
+    ini.optionxform = str  # as HoloPatcher's ConfigReader reads changes.ini
+    ini.read_string(changes_ini)
+    for section in ("TLKList", "InstallList"):
+        ini[section] = {}  # those install files; nothing to replay
+    logger = PatchLogger()
+    config = ConfigReader(ini, ".", logger).load(PatcherConfig())
+    memory = PatcherMemory()
+    memory.memory_str = {int(token[6:]): strref for strref, token in tokens.items()}
+    files = {name.casefold(): (base, data) for name, base, data in proofs}
+    game_id = Game.K2 if game == "K2" else Game.K1
+    for patch in (*config.patches_2da, *config.patches_gff):
+        name = patch.sourcefile.casefold()
+        base, data = files[name]
+        kind = "2da" if name.endswith(".2da") else "gff"
+        with contextlib.redirect_stdout(io.StringIO()):  # PyKotor prints debug dumps while patching
+            result = patch.patch_resource(base, memory, logger, game_id)
+        if logger.errors:
+            raise ValueError(f"{name}: the patcher would fail: {logger.errors[0]}")
+        left, right = _flat(kind, result), _flat(kind, data)
+        where = next((key for key in sorted(left.keys() | right.keys()) if left.get(key) != right.get(key)), None)
+        if where is not None:
+            raise ValueError(f"{name}: the patch would not rebuild your file (first difference at {where or 'the top'}). "
+                             "Patchers add and change fields, rows and lines but cannot remove or reorder them.")
+    return len(files)
 
 
 def _tlk(install: Any, resource: Resource) -> tuple[bytes | None, dict[int, str]]:
@@ -66,7 +283,7 @@ _STRREF_COLUMNS = {
 
 
 def _twoda_patch(parser: configparser.ConfigParser, resource: Resource, data: bytes,
-                 base: bytes | None, tokens: dict[int, str]) -> bytes | None:
+                 base: bytes | None, tokens: dict[int, str], links: _Links) -> bytes | None:
     doc = TwoDADocument.load(data)
     ref = TwoDADocument.load(base if base is not None else data)
     if any(issue.severity in {"blocking", "error"} for table in (doc, ref) for issue in table.validate()):
@@ -91,28 +308,39 @@ def _twoda_patch(parser: configparser.ConfigParser, resource: Resource, data: by
         if parser.has_section(section):
             raise ValueError(f"Duplicate patch section {section}; rename the conflicting resource.")
         parser[section] = {key: _text(value) for key, value in fragment[section].items()}
+    known = set(ref.labels)
+    for number, row in enumerate(i for i, label in enumerate(doc.labels) if label not in known):
+        links.rows[resource.name.casefold(), row] = operations[f"AddRow{number}"]
     return base if base is not None else data
 
 
-def _gff_patch(data: bytes, baseline: bytes | None, tokens: dict[int, str]) -> dict[str, str]:
+def _gff_patch(filename: str, data: bytes, baseline: bytes | None, tokens: dict[int, str],
+               links: _Links) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
+    """Patch keys for one GFF, and AddField sections for anything it adds."""
     new = read_gff(data)
     old = read_gff(baseline if baseline is not None else data)
     before = {path: (kind, value) for path, kind, value in gff_fields(old.root)}
     after = {path: (kind, value) for path, kind, value in gff_fields(new.root)}
-    if before.keys() != after.keys() or old.root.struct_id != new.root.struct_id or old.content != new.content:
-        raise ValueError("GFF adds/removes fields or changes its root type; manual structural patch required.")
+    if old.root.struct_id != new.root.struct_id or old.content != new.content:
+        raise ValueError("GFF changes its root type; manual structural patch required.")
+    if removed := sorted(before.keys() - after.keys()):
+        raise ValueError(f"{removed[0]} was removed. Patchers can add and change GFF fields but not remove them.")
+    ext = filename.rsplit(".", 1)[-1].casefold()
+    nodes = _dialogue_nodes(old, new, links) if ext == "dlg" else {}
     changes = {}
     changed_paths = {path for path, _, _ in gff_diff(baseline if baseline is not None else data, data)}
     for path, (kind, value) in after.items():
+        if path not in before:
+            continue  # added fields and list entries become AddField sections below
         if any(char in path for char in ("=", ":", "[", "]", "\n", "\r")):
             raise ValueError(f"Unrepresentable GFF field path: {path}")
         old_kind, old_value = before[path]
+        parts = path.split("\\")
         if kind != old_kind:
             raise ValueError(f"{path}: GFF field type changed; manual patch required.")
         if kind in {GFFFieldType.List, GFFFieldType.Struct}:
-            if path in changed_paths:
-                raise ValueError(f"{path}: GFF list/struct shape changed; manual structural patch required.")
-        elif kind == GFFFieldType.LocalizedString:
+            continue
+        if kind == GFFFieldType.LocalizedString:
             if value.stringref != old_value.stringref or value.stringref in tokens:
                 changes[path + "(strref)"] = tokens.get(value.stringref, str(value.stringref))
             old_strings = old_value.to_dict()["substrings"]
@@ -122,14 +350,19 @@ def _gff_patch(data: bytes, baseline: bytes | None, tokens: dict[int, str]) -> d
             for language, text in new_strings.items():
                 if old_strings.get(language) != text:
                     changes[f"{path}(lang{language})"] = _text(text)
-        elif (path.rsplit("\\", 1)[-1].casefold() in {"strref", "stringref"} and
-              isinstance(value, int) and value in tokens):
-            changes[path] = tokens[value]
+        elif kind in _INTS and (token := _int_token(parts[-1], parts[-3] if len(parts) >= 3 else "", value, ext,
+                                                     tokens, links, nodes, path in changed_paths or baseline is None)):
+            changes[path] = token
         elif path in changed_paths:
-            if kind in {GFFFieldType.Binary, GFFFieldType.Vector3, GFFFieldType.Vector4}:
-                raise ValueError(f"{path}: binary/vector field change requires a manual patch.")
-            changes[path] = _text(value)
-    return changes
+            if kind == GFFFieldType.Binary:
+                raise ValueError(f"{path}: binary field change requires a manual patch.")
+            changes[path] = ("|".join(f"{getattr(value, axis):.6f}" for axis in "xyzw" if hasattr(value, axis))
+                             if kind in {GFFFieldType.Vector3, GFFFieldType.Vector4} else _text(value))
+    adds, sections = ([], {}) if after.keys() == before.keys() else _gff_additions(
+        filename, ext, baseline if baseline is not None else data, data, tokens, links, nodes)
+    if after.keys() != before.keys() and not adds:
+        raise ValueError("new fields were found but no patch could be made for them; ship this file whole.")
+    return {**{f"AddField{i}": name for i, name in enumerate(adds)}, **changes}, sections
 
 
 def _rtf(text: str) -> bytes:
@@ -177,7 +410,10 @@ def prepare_package(project: Project, manager: Any) -> PackagePlan:
         raise ValueError("Duplicate loose resource names; resolve these before packaging.")
     notes = ["Download HoloPatcher from https://github.com/OldRepublicDevs/PyKotor/releases (not bundled).",
              "Review all replacements and test the package on a clean backed-up installation.",
-             "Review references to appended 2DA rows: dependent numeric row indices are not automatically remapped."]
+             "GFF fields that point at new 2DA rows or new dialogue lines use 2DAMEMORY tokens. Links between two "
+             "2DA tables (for example appearance.2da to heads.2da) are not tokenised: check those by hand."]
+    links = _Links(parser)
+    proofs: list[tuple[str, bytes, bytes]] = []
     replacements: dict[str, list[str]] = {"Override": [], "Modules": []}
     additions: dict[str, list[str]] = {"Override": [], "Modules": []}
 
@@ -205,7 +441,7 @@ def prepare_package(project: Project, manager: Any) -> PackagePlan:
             raise ValueError("TLK append plus complete module archives needs manual StrRef remapping inside those archives.")
 
     stock_modules = None
-    for r in sorted(loose, key=lambda resource: resource.key):
+    for r in sorted(loose, key=lambda resource: (resource.key[1] != "2da", resource.key)):  # rows before links
         if r.key[1] == "tlk":
             continue
         filename = r.filename.casefold()
@@ -241,17 +477,23 @@ def prepare_package(project: Project, manager: Any) -> PackagePlan:
             continue
         try:
             if r.key[1] == "2da" and (base is not None or tokens):
-                staged = _twoda_patch(parser, replace(r, name=r.name.casefold()), data, base, tokens)
+                staged = _twoda_patch(parser, replace(r, name=r.name.casefold()), data, base, tokens, links)
                 if staged is not None:
+                    proofs.append((filename, staged, data))
                     stage(filename, staged)
                     continue
                 if base is not None:
                     continue
-            if r.kind.is_gff() and (base is not None or tokens):
-                edits = _gff_patch(data, base, tokens)
+            if r.kind.is_gff() and (base is not None or tokens or links.rows):
+                edits, sections = _gff_patch(filename, data, base, tokens, links)
                 if edits:
                     parser["GFFList"][f"File{len(parser['GFFList'])}"] = filename
                     parser[filename] = {"!Destination": "Override", "!ReplaceFile": "0", **edits}
+                    for section, items in sections.items():
+                        if parser.has_section(section):
+                            raise ValueError(f"Duplicate patch section {section}; rename the conflicting resource.")
+                        parser[section] = items
+                    proofs.append((filename, base if base is not None else data, data))
                     stage(filename, base if base is not None else data)
                     continue
                 if base is not None:
@@ -280,6 +522,9 @@ def prepare_package(project: Project, manager: Any) -> PackagePlan:
     parser.write(output, space_around_delimiters=False)
     # Fail instead of producing a partially decoded legacy INI.
     output.getvalue().encode("cp1252")
+    if proven := _prove(output.getvalue(), proofs, tokens, project.game):
+        notes.append(f"Checked: replaying the {proven} 2DA and GFF patches on the game's own files rebuilt every one "
+                     "of your files exactly.")
     return PackagePlan(project, output.getvalue(), tuple(payload.items()), tuple(notes))
 
 

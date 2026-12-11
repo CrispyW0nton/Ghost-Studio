@@ -81,7 +81,7 @@ from typing import Any, Dict, List
 
 from kotormcp.utils import json_content
 from kotormcp.tools import (
-    installation, discovery, gamedata, ghostrigger, level_export, map_studio,
+    installation, discovery, gamedata, ghostrigger, level_export, map_studio, release,
     debug_skinning, debug_materials,
     modules, game_test, kotor_input, kotor_live_log, kotor_dinput_hook,
     gffdata, decompile, resource, quest,
@@ -137,6 +137,7 @@ def _native_tools() -> List[Dict[str, Any]]:
         + ghostrigger.get_tools()         # 5  3D model pipeline
         + level_export.get_tools()       # 1  saved KMAP whole-level export
         + map_studio.get_tools()          # 6  Map Studio commands, build and live control
+        + release.get_tools()             # 1  merging patcher package
         + debug_skinning.get_tools()      # 25 debug skinning bridge
         + modules.get_tools()             # 3  module enumeration
         + game_test.get_tools()           # 2  live game-test handoff
@@ -159,7 +160,7 @@ def _native_tools() -> List[Dict[str, Any]]:
 
 
 def get_all_tools() -> List[Dict[str, Any]]:
-    """Return 115 native tools plus 60 clean-room compatibility definitions."""
+    """Return 116 native tools plus 60 clean-room compatibility definitions."""
 
     native = _native_tools()
     return native + legacy_ghostscripter.get_tools(native)
@@ -203,6 +204,8 @@ async def handle_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     # ── GhostRigger-specific tools ────────────────────────────────────────────
     if name in map_studio.NAMES:
         return await map_studio.handle(name, arguments)
+    if name in release.NAMES:
+        return await release.handle(name, arguments)
     if name == "ghoststudio_export_level":
         return await level_export.handle_export_level(arguments)
     if name == "ghostrigger_source_identity":
