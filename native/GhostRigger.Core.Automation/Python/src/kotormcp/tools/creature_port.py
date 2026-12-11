@@ -247,6 +247,35 @@ async def handle_render_model_posed(arguments: Dict[str, Any]) -> Dict[str, Any]
     margin = float(arguments.get("frame_margin", 0.15) or 0.0)
 
     _bootstrap_paths()
+    # Inherited clips (pause1 / run / g2a1 / talk live in S_Male02 / S_Female0x) resolve through
+    # SuperModelResolver. Headless callers never configured it, so only the model's own animations
+    # were found. Serve supermodels from the caller's game / game_path (as ghostrigger's posed
+    # render does): the requested game decides, not the model's binary layout - KJA writes K1
+    # models in the K2 layout, and a K1 install refused their K1 supermodels as 'K2'.
+    resolver = previous_manager = provider = None
+    try:
+        from kotormcp.tools import ghostrigger as _gr  # noqa: PLC0415
+        from src.core.animation.animation_engine import SuperModelResolver as resolver  # noqa: PLC0415
+
+        game_arg = "k2" if str(arguments.get("game", "k2")).lower() in ("k2", "tsl", "kotor2") else "k1"
+        game_path_arg = arguments.get("game_path") or None
+        provider = _gr._ANIM_PROVIDERS.setdefault(
+            (game_arg, str(game_path_arg or "")),
+            _gr._LocatorModelProvider(game_arg, game_path_arg, _gr._get_services()),
+        )
+        previous_manager = resolver._resource_manager
+        if game_path_arg or previous_manager is None:
+            resolver.configure(provider)
+    except Exception as exc:  # noqa: BLE001 - the model's own animations still work without it
+        log.warning("render_model_posed: supermodel provider not configured: %s", exc)
+    try:
+        return await _render_model_posed(model, arguments, anim_name, out_dir, overwrite, width, height, views, margin)
+    finally:
+        if resolver is not None and previous_manager is not None and previous_manager is not provider:
+            resolver.configure(previous_manager)
+
+
+async def _render_model_posed(model, arguments, anim_name, out_dir, overwrite, width, height, views, margin):
     try:
         from src.core.animation.animation_engine import AnimationEngine  # noqa: PLC0415
 
