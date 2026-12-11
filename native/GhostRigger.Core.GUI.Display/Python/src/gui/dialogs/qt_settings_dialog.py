@@ -535,6 +535,7 @@ class QtSettingsDialog(QtWidgets.QDialog):
                 "bloom_enabled": self.renderer_bloom_check.isChecked(),
                 "bloom_threshold": self.renderer_bloom_threshold_spin.value(),
                 "bloom_strength": self.renderer_bloom_strength_spin.value(),
+                "look": current_renderer.look.to_dict(),
                 "wgpu": {
                     "enable_batching": current_renderer.wgpu_enable_batching,
                     "enable_instancing": current_renderer.wgpu_enable_instancing,

@@ -1818,6 +1818,7 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
             parent=right,
         )
         self.right_tabs_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.right_tabs_scroll.setMinimumWidth(320)
         right_layout.addWidget(self.right_tabs_scroll, 1)
         self.main_splitter.addWidget(right)
 
@@ -1853,6 +1854,9 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         self._update_map_studio_workspace_guide()
         self._refresh_map_studio_tool_belt()
         self._apply_map_studio_minimal_layout()
+        from src.gui.modkit.world_panel import install_world_building
+
+        self.world_building_panel = install_world_building(self)
 
     def _connect(self) -> None:
         self.new_action.triggered.connect(self.new_kmap)
@@ -11022,6 +11026,9 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
 
     def _place_authored_gameplay_from_viewport(self, payload: object) -> None:
         values = dict(payload) if isinstance(payload, dict) else {}
+        if values.get("world_building"):
+            self.world_building_panel.handle_hit(values)
+            return
         position = tuple(values.get("position", (0.0, 0.0, 0.0)) or (0.0, 0.0, 0.0))
         if len(position) < 3:
             return

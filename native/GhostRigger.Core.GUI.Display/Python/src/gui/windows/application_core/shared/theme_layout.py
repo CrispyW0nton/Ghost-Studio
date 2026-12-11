@@ -364,6 +364,7 @@ class ThemeLayoutMixin:
         self._sync_reserved_top_rows()
         QtCore.QTimer.singleShot(0, self._sync_reserved_top_rows)
         QtCore.QTimer.singleShot(75, self._sync_reserved_top_rows)
+        QtCore.QTimer.singleShot(100, self._show_starting_panels)
 
     def _sync_theme_layout_settings(self) -> dict:
         theme_values = self.theme_manager.to_settings()

@@ -556,6 +556,8 @@ class WorkspaceDockMixin:
         if dock is None:
             return
         self._sync_dock_toggle_action(key, visible)
+        if getattr(self, "_workspace_page_active", False):
+            return  # Hidden by a workspace tab, not by the user.
         if key == "adjust_pivot":
             self.settings_data["show_adjust_pivot_toolbox"] = bool(visible)
             try:

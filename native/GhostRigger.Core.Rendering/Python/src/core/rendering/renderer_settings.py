@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
+from dataclasses import asdict, dataclass
 
 from src.core.rendering.renderer_backend import RendererBackend, supported_renderer_backend
 
@@ -36,6 +37,81 @@ def _safe_float(value: object, default: float, minimum: float = 0.0) -> float:
 
 
 @dataclass(frozen=True)
+class LookSettings:
+    """Editor-only look controls. Neutral defaults leave the legacy path alone."""
+
+    ao_enabled: bool = False
+    ao_strength: float = 0.65
+    ao_radius: float = 0.35
+    fxaa_enabled: bool = False
+    fxaa_strength: float = 1.0
+    grade_enabled: bool = False
+    exposure: float = 0.0
+    contrast: float = 1.0
+    saturation: float = 1.0
+    tint: tuple[float, float, float] = (1.0, 1.0, 1.0)
+    tint_strength: float = 0.0
+    vignette: float = 0.0
+    film_tone_map: bool = False
+    fog_enabled: bool = False
+    distance_density: float = 0.025
+    height_density: float = 0.06
+    height_base: float = 0.0
+    height_falloff: float = 0.5
+    fog_color: tuple[float, float, float] = (0.53, 0.62, 0.68)
+    time_enabled: bool = False
+    time_hours: float = 12.0
+    shafts_enabled: bool = False
+    shafts_strength: float = 0.35
+
+    @property
+    def post_enabled(self) -> bool:
+        return any((self.ao_enabled, self.fxaa_enabled, self.grade_enabled,
+                    self.fog_enabled, self.shafts_enabled))
+
+    @classmethod
+    def from_dict(cls, values: object) -> "LookSettings":
+        if not isinstance(values, dict):
+            return cls()
+
+        def number(value, default, low, high):
+            try:
+                value = float(value)
+                return min(high, max(low, value)) if math.isfinite(value) else default
+            except (TypeError, ValueError, OverflowError):
+                return default
+        defaults = asdict(cls())
+        result = {}
+        ranges = {
+            "ao_strength": (0, 2), "ao_radius": (0.05, 3), "fxaa_strength": (0, 1),
+            "exposure": (-3, 3), "contrast": (0.5, 1.5), "saturation": (0, 2),
+            "tint_strength": (0, 1), "vignette": (0, 1),
+            "distance_density": (0, 0.3), "height_density": (0, 0.3),
+            "height_base": (-20, 20), "height_falloff": (0.05, 3),
+            "time_hours": (0, 24), "shafts_strength": (0, 1),
+        }
+        for key, default in defaults.items():
+            value = values.get(key, default)
+            if isinstance(default, bool):
+                if isinstance(value, str):
+                    value = value.strip().lower()
+                    result[key] = value in {"true", "yes", "on", "1"} if value in {
+                        "true", "yes", "on", "1", "false", "no", "off", "0"
+                    } else default
+                else:
+                    result[key] = bool(value) if isinstance(value, (bool, int)) and value in (0, 1) else default
+            elif isinstance(default, tuple):
+                result[key] = tuple(number(v, d, 0, 1) for v, d in zip(value, default)) \
+                    if isinstance(value, (list, tuple)) and len(value) == 3 else default
+            else:
+                result[key] = number(value, default, *ranges[key])
+        return cls(**result)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class RendererSettings:
     backend: RendererBackend = RendererBackend.MODERNGL_GL330
     preferred_windows_backend: RendererBackend = RendererBackend.WGPU_D3D12
@@ -66,6 +142,7 @@ class RendererSettings:
     wgpu_max_uploads_per_frame: int = 16
     dynamic_quality_large_scene_threshold: int = 5000
     dynamic_quality_simplify_while_navigating: bool = True
+    look: LookSettings = LookSettings()
 
     @classmethod
     def from_settings(cls, settings: dict | None) -> "RendererSettings":
@@ -116,6 +193,7 @@ class RendererSettings:
                 dynamic_quality.get("simplify_while_navigating", values.get("dynamic_quality_simplify_while_navigating", True)),
                 True,
             ),
+            look=LookSettings.from_dict(values.get("look")),
         )
 
     def to_settings_dict(self) -> dict[str, object]:
@@ -133,6 +211,7 @@ class RendererSettings:
             "bloom_enabled": self.bloom_enabled,
             "bloom_threshold": self.bloom_threshold,
             "bloom_strength": self.bloom_strength,
+            "look": self.look.to_dict(),
             "wgpu": {
                 "enable_batching": self.wgpu_enable_batching,
                 "enable_instancing": self.wgpu_enable_instancing,

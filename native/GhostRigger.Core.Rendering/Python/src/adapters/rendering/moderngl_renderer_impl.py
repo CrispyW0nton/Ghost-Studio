@@ -621,6 +621,8 @@ class GpuRenderer:
         self.bloom_threshold: float = 0.82
         self.bloom_strength: float = 0.18
         self._bloom_pass = None
+        self.look = None
+        self._look_pass = None
         self._fbo_resolve_tex = None
         self._fbo_simple_tex = None
         # Performance counters
@@ -850,6 +852,9 @@ class GpuRenderer:
             self._bloom_pass = None
         self._fbo_resolve_tex = None
         self._fbo_simple_tex = None
+        if self._look_pass is not None:
+            self._look_pass.release()
+            self._look_pass = None
         # Release persistent FBO
         if self._fbo is not None:
             try:
@@ -1039,6 +1044,9 @@ class GpuRenderer:
         self._fbo_simple_w = 0
         self._fbo_simple_h = 0
         self._fbo_msaa = False
+        if self._look_pass is not None:
+            self._look_pass.release()
+            self._look_pass = None
         if self._bloom_pass is not None:
             try:
                 self._bloom_pass.release()
@@ -1390,7 +1398,7 @@ class GpuRenderer:
         records.sort(key=lambda item: item["selection_key"], reverse=True)
         return records[:16]
 
-    def _upload_scene_lights(self, prog, uniforms, records: list[dict]) -> None:
+    def _upload_scene_lights(self, prog, uniforms, records: list[dict], preview_sun=None) -> None:
         count = len(records)
         mode = str(getattr(self, "lighting_mode", "scene") or "scene").lower()
         if mode == "lightmap_preview":
@@ -1404,10 +1412,16 @@ class GpuRenderer:
             lighting_int = 2
         else:
             lighting_int = 1
+        if preview_sun is not None:
+            lighting_int = 2
+            records = [preview_sun.light_record(), *(records[:15] if mode != "studio" else [])]
+            count = len(records)
         if "u_scene_lighting" in uniforms:
             uniforms["u_scene_lighting"].value = lighting_int
         if "u_scene_ambient" in uniforms:
-            uniforms["u_scene_ambient"].value = float(getattr(self, "scene_ambient", 0.06))
+            uniforms["u_scene_ambient"].value = (
+                preview_sun.ambient if preview_sun is not None else float(getattr(self, "scene_ambient", 0.06))
+            )
         if "u_scene_light_count" in uniforms:
             uniforms["u_scene_light_count"].value = count
         if count <= 0 or not _NUMPY:
@@ -1697,7 +1711,26 @@ class GpuRenderer:
             _MSAA_SAMPLES = 4
             _use_msaa = not self.interactive
 
-            if _use_msaa:
+            look = self.look
+            look_fbo = None
+            preview_sun = None
+            if look is not None and (look.post_enabled or look.time_enabled) and self.show_solid \
+                    and self.render_mode == "realistic":
+                lighting = str(self.lighting_mode).lower()
+                if lighting in {"scene", "studio", "photoreal_preview", "lightmap_preview"}:
+                    from src.adapters.rendering.moderngl_look import ModernGLLookPass, preview_sun as sun_at
+
+                    if look.time_enabled and lighting != "lightmap_preview":
+                        preview_sun = sun_at(look.time_hours)
+                    if look.post_enabled:
+                        if self._look_pass is None:
+                            self._look_pass = ModernGLLookPass()
+                        look_fbo = self._look_pass.prepare(ctx, W, H)
+            if look_fbo is not None:
+                # Sample raw depth directly; the opt-in look path uses a single-sample scene.
+                fbo = look_fbo
+                _use_msaa = False
+            elif _use_msaa:
                 # ── MSAA FBO (quality path) ────────────────────────────────
                 if (self._fbo is None or self._fbo_w != W or self._fbo_h != H):
                     if self._fbo is not None:
@@ -1763,7 +1796,10 @@ class GpuRenderer:
             # PERF-READBACK: Clear with OPAQUE background (alpha=1.0) so that
             # the readback path can skip the expensive alpha compositing step
             # (saves ~19ms/frame at 800x600).  Keep this in sync with viewport._BG.
-            ctx.clear(*self.viewport_background, 1.0)
+            if preview_sun is not None:
+                ctx.clear(*preview_sun.sky, 1.0)
+            else:
+                ctx.clear(*self.viewport_background, 1.0)
             self._debug_log_gl_error("frame clear")
             ctx.enable(moderngl.DEPTH_TEST)
             # v7.0 FIX (Finding 5.8 — reone context.cpp cross-ref):
@@ -2278,7 +2314,10 @@ class GpuRenderer:
                 _get_world_transform,
                 reference_position=target,
             )
-            self._upload_scene_lights(prog, _u, _scene_lights)
+            if preview_sun is not None:
+                self._upload_scene_lights(prog, _u, _scene_lights, preview_sun)
+            else:
+                self._upload_scene_lights(prog, _u, _scene_lights)
 
             def _is_deform_helper(nd) -> bool:
                 """Return True if nd is a bone-proxy/deformation-helper that must not render."""
@@ -3769,6 +3808,8 @@ class GpuRenderer:
                     bloom_tex = self._fbo_resolve_tex
                 elif read_fbo is self._fbo_simple:
                     bloom_tex = self._fbo_simple_tex
+                elif look_fbo is not None and read_fbo is look_fbo:
+                    bloom_tex = self._look_pass.color
                 if bloom_tex is not None:
                     t_bloom = time.perf_counter()
                     try:
@@ -3789,6 +3830,13 @@ class GpuRenderer:
                     except Exception as _bloom_exc:
                         log.debug("Bloom pass failed: %s", _bloom_exc, exc_info=True)
                     self.perf['bloom_ms'] = (time.perf_counter() - t_bloom) * 1000
+
+            if look_fbo is not None:
+                t_look = time.perf_counter()
+                read_fbo = self._look_pass.apply(
+                    ctx, self._blend_submission, look, proj, view, eye, target, preview_sun
+                )
+                self.perf['look_ms'] = (time.perf_counter() - t_look) * 1000
 
             # ── Read back framebuffer to PIL Image ────────────────────
             # PERF-FIX: Use dtype='f1' (RGBA8 UNorm) for fbo.read().
