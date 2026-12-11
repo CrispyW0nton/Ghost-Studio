@@ -20,10 +20,19 @@ What the patch fixes (found while repairing KOTOR II ``k_ai_master.ncs``):
   dispatched after the case tests.
 * The entry wrapper matches retail: a ``JSR; RETN`` globals stub, then
   ``SAVEBP; JSR main; RESTOREBP; MOVSP; RETN``.
+* ``return`` matches retail: the value and every scope are popped by one
+  ``MOVSP`` before the exit ``JMP``, the value's pop follows as unreachable code,
+  and statements after a ``return`` are still emitted (Bioware's compiler keeps
+  them, e.g. ``break;`` after ``return x;`` in a ``switch`` case). ``break`` /
+  ``continue`` emit no ``MOVSP`` when their scope holds no locals.
+* ``&&`` and ``||`` are compiled as retail does: ``a && b`` is
+  ``a; CPTOPSP -4 4; JZ after; b; LOGANDII``, and ``a || b`` is
+  ``a; CPTOPSP; JZ b; CPTOPSP; JZ op; b; op: LOGORII`` (Bioware's two JZ tests,
+  so the right operand of ``||`` always runs).
 """
 
 SOURCE_SHA256 = "3f732f252dae5d03cbc581759d46e07dbfb8fd6c0d3207f9de9951416207feff"
-PATCHED_SHA256 = "38346a654a49197db2eccef939e34a7c58f650c73ccabbc08f67300fb36912f0"
+PATCHED_SHA256 = "460b98810396c19653175dcab09481917133f68fd9411a431cce7b4858b3fe88"
 
 DIFF = r'''--- a/pykotor/resource/formats/ncs/compiler/classes.py
 +++ b/pykotor/resource/formats/ncs/compiler/classes.py
@@ -128,7 +137,7 @@ DIFF = r'''--- a/pykotor/resource/formats/ncs/compiler/classes.py
          self.temp_stack: int = 0
  
      def add(self, statement: Statement):
-@@ -579,37 +600,8 @@
+@@ -579,38 +600,9 @@
          self.temp_stack = 0
  
          for statement in self._statements:
@@ -163,11 +172,13 @@ DIFF = r'''--- a/pykotor/resource/formats/ncs/compiler/classes.py
 -                if scope_size != 0:
 -                    ncs.add(NCSInstructionType.MOVSP, args=[-scope_size])
 -                ncs.add(NCSInstructionType.JMP, jump=return_instruction)
+-                return
++            # Like Bioware's compiler, statements after a return are still emitted (unreachable): retail
++            # bytecode keeps them, e.g. the "break;" after "return x;" in a switch case.
 +            statement.compile(ncs, root, self, return_instruction, break_instruction, continue_instruction)
-+            if isinstance(statement, ReturnStatement):
-                 return
          # External compiler optimizes away MOVSP with offset 0, so we should match that behavior
          scope_size = self.scope_size(root)
+         if scope_size != 0:
 @@ -644,13 +636,13 @@
                  break
          else:
@@ -281,25 +292,66 @@ DIFF = r'''--- a/pykotor/resource/formats/ncs/compiler/classes.py
                  ncs.add(NCSInstructionType.RETN)
  
                  ncs.instructions.append(after_command)
-@@ -2539,8 +2533,16 @@
+@@ -1390,6 +1384,22 @@
+         # Only add to temp_stack if the expression didn't already add it
+         if block.temp_stack == temp_stack_before_expr1:
+             block.temp_stack += type1_size
++        skip = operator_label = None
++        logical = self.compatibility[0].instruction if self.compatibility else None
++        if logical == NCSInstructionType.LOGANDII:
++            # Retail "&&": a zero left value skips the right operand and is the result.
++            ncs.add(NCSInstructionType.CPTOPSP, args=[-4, 4])
++            skip = NCSInstruction(NCSInstructionType.NOP, args=[])
++            ncs.add(NCSInstructionType.JZ, jump=skip)
++        elif logical == NCSInstructionType.LOGORII:
++            # Retail "||" as Bioware's compiler emits it: both tests are JZ, so the right operand always runs.
++            right = NCSInstruction(NCSInstructionType.NOP, args=[])
++            operator_label = NCSInstruction(NCSInstructionType.NOP, args=[])
++            ncs.add(NCSInstructionType.CPTOPSP, args=[-4, 4])
++            ncs.add(NCSInstructionType.JZ, jump=right)
++            ncs.add(NCSInstructionType.CPTOPSP, args=[-4, 4])
++            ncs.add(NCSInstructionType.JZ, jump=operator_label)
++            ncs.instructions.append(right)
+         temp_stack_before_expr2 = block.temp_stack
+         type2 = self.expression2.compile(ncs, root, block)
+         type2_size = type2.size(root)
+@@ -1399,7 +1409,11 @@
+ 
+         for x in self.compatibility:
+             if type1 == x.lhs and type2 == x.rhs:
++                if operator_label is not None:
++                    ncs.instructions.append(operator_label)
+                 ncs.add(x.instruction)
++                if skip is not None:
++                    ncs.instructions.append(skip)
+                 break
+         else:
+             # Build helpful error showing what operations are supported
+@@ -2539,8 +2553,22 @@
          break_instruction: NCSInstruction | None,
          continue_instruction: NCSInstruction | None,
      ) -> DynamicDataType:
 +        scope_size = block.full_scope_size(root)
++        size = 0
          if self.expression is not None:
 -            return self.expression.compile(ncs, root, block)
++            before = block.temp_stack
 +            return_type = self.expression.compile(ncs, root, block)
++            block.temp_stack = before
 +            size = return_type.size(root)
 +            if size:
 +                ncs.add(NCSInstructionType.CPDOWNSP, args=[-scope_size - size * 2, size])
-+                ncs.add(NCSInstructionType.MOVSP, args=[-size])
-+        if scope_size:
-+            ncs.add(NCSInstructionType.MOVSP, args=[-scope_size])
++        # Bioware's compiler pops the value and every scope with one MOVSP, jumps to the exit, then emits the
++        # value's pop again as unreachable code (its own stack bookkeeping). Retail bytecode has that shape.
++        if scope_size + size:
++            ncs.add(NCSInstructionType.MOVSP, args=[-(scope_size + size)])
 +        ncs.add(NCSInstructionType.JMP, jump=return_instruction)
++        if size:
++            ncs.add(NCSInstructionType.MOVSP, args=[-size])
          return DynamicDataType.VOID
  
  
-@@ -2559,8 +2561,7 @@
+@@ -2559,8 +2587,7 @@
          break_instruction: NCSInstruction | None,
          continue_instruction: NCSInstruction | None,
      ):
@@ -309,7 +361,7 @@ DIFF = r'''--- a/pykotor/resource/formats/ncs/compiler/classes.py
  
          loopstart = ncs.add(NCSInstructionType.NOP, args=[])
          loopend = NCSInstruction(NCSInstructionType.NOP, args=[])
-@@ -2599,8 +2600,7 @@
+@@ -2599,8 +2626,7 @@
          break_instruction: NCSInstruction | None,
          continue_instruction: NCSInstruction | None,
      ):
@@ -319,7 +371,7 @@ DIFF = r'''--- a/pykotor/resource/formats/ncs/compiler/classes.py
  
          loopstart = ncs.add(NCSInstructionType.NOP, args=[])
          conditionstart = NCSInstruction(NCSInstructionType.NOP, args=[])
-@@ -2656,8 +2656,7 @@
+@@ -2656,8 +2682,7 @@
          break_instruction: NCSInstruction | None,
          continue_instruction: NCSInstruction | None,
      ):
@@ -329,25 +381,29 @@ DIFF = r'''--- a/pykotor/resource/formats/ncs/compiler/classes.py
  
          if self.initial is not None:
              if isinstance(self.initial, Statement):
-@@ -2751,7 +2750,7 @@
+@@ -2751,7 +2776,9 @@
          if break_instruction is None:
              msg = "break statement not inside loop or switch\n  break can only be used inside while, do-while, for, or switch statements"
              raise CompileError(msg)
 -        ncs.add(NCSInstructionType.MOVSP, args=[-block.break_scope_size(root)])
-+        ncs.add(NCSInstructionType.MOVSP, args=[-block.control_scope_size(root)])
++        scope_size = block.control_scope_size(root)
++        if scope_size:  # retail: a bare JMP when the loop / case scope holds no locals
++            ncs.add(NCSInstructionType.MOVSP, args=[-scope_size])
          ncs.add(NCSInstructionType.JMP, jump=break_instruction)
  
  
-@@ -2771,7 +2770,7 @@
+@@ -2771,7 +2798,9 @@
          if continue_instruction is None:
              msg = "continue statement not inside loop\n  continue can only be used inside while, do-while, or for loops"
              raise CompileError(msg)
 -        ncs.add(NCSInstructionType.MOVSP, args=[-block.break_scope_size(root)])
-+        ncs.add(NCSInstructionType.MOVSP, args=[-block.control_scope_size(root, continuing=True)])
++        scope_size = block.control_scope_size(root, continuing=True)
++        if scope_size:  # retail: a bare JMP when the loop scope holds no locals
++            ncs.add(NCSInstructionType.MOVSP, args=[-scope_size])
          ncs.add(NCSInstructionType.JMP, jump=continue_instruction)
  
  
-@@ -2902,8 +2901,6 @@
+@@ -2902,8 +2931,6 @@
          self.expression: Expression = expression
          self.blocks: list[SwitchBlock] = blocks
  
@@ -356,7 +412,7 @@ DIFF = r'''--- a/pykotor/resource/formats/ncs/compiler/classes.py
      def compile(
          self,
          ncs: NCS,
-@@ -2913,54 +2910,43 @@
+@@ -2913,54 +2940,43 @@
          break_instruction: NCSInstruction | None,
          continue_instruction: NCSInstruction | None,
      ):
