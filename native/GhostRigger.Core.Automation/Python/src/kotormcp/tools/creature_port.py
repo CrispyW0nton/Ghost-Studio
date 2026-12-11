@@ -701,13 +701,15 @@ def _sample(track, t: float, rotation: bool):
     return v
 
 
-def _parse_slots(raw) -> List[Tuple[str, str, str]]:
+def _parse_slots(raw) -> List[Tuple[str, str, str, Optional[float], List[Tuple[str, float]]]]:
     out = []
     for item in raw or []:
         if isinstance(item, dict):
             slot, src, mode = str(item.get("slot", "")), str(item.get("source", "")), str(item.get("mode", "") or "")
+            tt, ev = item.get("transition_time"), item.get("events") or []
         elif isinstance(item, (list, tuple)) and len(item) >= 2:
             slot, src, mode = str(item[0]), str(item[1]), str(item[2]) if len(item) > 2 else ""
+            tt, ev = None, []
         else:
             raise ValueError("slots entries must be {slot, source, mode?} or [slot, source]")
         if "@" in src and not mode:
@@ -715,7 +717,16 @@ def _parse_slots(raw) -> List[Tuple[str, str, str]]:
         mode = mode or "all"
         if mode not in ("all", "first", "last") or not re.fullmatch(r"[A-Za-z0-9_]{1,32}", slot) or not src:
             raise ValueError(f"bad slot entry {item!r}")
-        out.append((slot, src, mode))
+        tt = None if tt is None else float(tt)
+        if tt is not None and not 0 <= tt <= 10:
+            raise ValueError(f"bad transition_time in {slot}")
+        evs = []
+        for e in ev:   # [name, seconds] or {name, time}
+            name, t = (e.get("name"), e.get("time")) if isinstance(e, dict) else (e[0], e[1])
+            if not re.fullmatch(r"[A-Za-z0-9_]{1,32}", str(name)) or not float(t) >= 0:
+                raise ValueError(f"bad event {e!r} in {slot}")
+            evs.append((str(name), float(t)))
+        out.append((slot, src, mode, tt, evs))
     if not out:
         raise ValueError("slots must map at least one KOTOR animation slot to a GLB animation")
     return out
@@ -755,12 +766,15 @@ async def handle_export_creature_mdl(arguments: Dict[str, Any]) -> Dict[str, Any
     centre = str(arguments.get("centre", "xy") or "none").lower()
     ground = arguments.get("ground", True) is not False
     texture = str(arguments.get("texture", "") or "")[:32]
+    textures = {str(k): str(v)[:32] for k, v in (arguments.get("textures") or {}).items()} if isinstance(arguments.get("textures"), dict) else {}
+    shadow = arguments.get("shadow", True) is not False
+    max_faces = int(arguments.get("max_faces_per_part", 10000))
     prefix = str(arguments.get("part_prefix", "") or f"{resref[:10]}_sk")[:28]
 
     _bootstrap_paths()
     from src.core.export.gltf_importer import GLBReader, _decode_accessor, _resolve_buffers  # noqa: PLC0415
     from src.core.geometry.model_data import (  # noqa: PLC0415
-        Animation, BoneWeight, GameVersion, KotorModel, ModelNode, NodeFlags, VertexSkinData,
+        AnimEvent, Animation, BoneWeight, GameVersion, KotorModel, ModelNode, NodeFlags, VertexSkinData,
     )
     from src.core.mdl.mdl_writer import MDLBinaryWriter  # noqa: PLC0415
 
@@ -807,7 +821,8 @@ async def handle_export_creature_mdl(arguments: Dict[str, Any]) -> Dict[str, Any
         B = np.array([W(j) @ ibm[k] for k, j in enumerate(joints)])
         bind_spread = float(np.abs(B - B[0]).max())
 
-        P, NN, UV, JJ, WW, F = [], [], [], [], [], []
+        P, NN, UV, JJ, WW, F, FM = [], [], [], [], [], [], []
+        gmats = gj.get("materials", [])
         base = 0
         for mi in mesh_nodes:
             for prim in gj["meshes"][gn[mi]["mesh"]].get("primitives", []):
@@ -826,6 +841,8 @@ async def handle_export_creature_mdl(arguments: Dict[str, Any]) -> Dict[str, Any
                 idx = (np.asarray(acc(prim["indices"]), int).reshape(-1, 3) if "indices" in prim
                        else np.arange(n).reshape(-1, 3))
                 P.append(pos); NN.append(nrm); UV.append(uv); JJ.append(jj); WW.append(ww); F.append(idx + base)
+                mi_ = prim.get("material")
+                FM += [str(gmats[mi_].get("name", f"material_{mi_}")) if mi_ is not None and mi_ < len(gmats) else ""] * len(idx)
                 base += n
         P, NN, UV = np.vstack(P), np.vstack(NN), np.vstack(UV)
         JJ, WW, F = np.vstack(JJ), np.vstack(WW), np.vstack(F)
@@ -910,10 +927,10 @@ async def handle_export_creature_mdl(arguments: Dict[str, Any]) -> Dict[str, Any
         parts: List[Dict[str, Any]] = []
         for fi in sorted(range(len(F)), key=lambda f: -len(tri_used[f])):
             u = tri_used[fi]
-            fits = [g for g in parts if len(g["bones"] | u) <= maxb]
+            fits = [g for g in parts if g["mat"] == FM[fi] and len(g["faces"]) < max_faces and len(g["bones"] | u) <= maxb]
             g = max(fits, key=lambda g: len(g["bones"] & u)) if fits else None
             if g is None:
-                g = {"bones": set(), "faces": []}
+                g = {"bones": set(), "faces": [], "mat": FM[fi]}
                 parts.append(g)
             g["bones"] |= u
             g["faces"].append(fi)
@@ -931,9 +948,10 @@ async def handle_export_creature_mdl(arguments: Dict[str, Any]) -> Dict[str, Any
             nd.uvs = [(float(UV[v, 0]), 1.0 - float(UV[v, 1])) for v in vids]  # Ghost's internal V (as its glTF importer)
             nd.faces = [tuple(rm[int(v)] for v in F[f]) for f in fids]
             nd.face_mats = [0] * len(fids)
-            if texture:
-                nd.texture, nd.texture_names, nd.tex_count = texture, [texture], 1
-            nd.render, nd.has_shadow = True, True
+            tex = textures.get(g["mat"], texture)
+            if tex:
+                nd.texture, nd.texture_names, nd.tex_count = tex, [tex], 1
+            nd.render, nd.has_shadow = True, shadow
             nd.bone_map = [jname[joints[k]] for k in pal]
             nd.skin_data = [VertexSkinData(influences=[BoneWeight(bone_index=slot[int(JJ[v, k])], weight=float(WW[v, k]))
                                                        for k in range(4) if WW[v, k] > 0]) for v in vids]
@@ -947,14 +965,14 @@ async def handle_export_creature_mdl(arguments: Dict[str, Any]) -> Dict[str, Any
             if hasattr(nd, "compute_bounds"):
                 nd.compute_bounds()
             root.children.append(nd)
-            part_report.append({"name": nd.name, "faces": len(fids), "vertices": len(vids), "bones": len(pal)})
+            part_report.append({"name": nd.name, "faces": len(fids), "vertices": len(vids), "bones": len(pal), "texture": tex or ""})
 
         added, _, _ = _add_creature_nodes(model, arguments.get("overrides") or {}) if arguments.get("creature_nodes", True) is not False else ([], [], {})
 
         # animations: every frame re-keyed in K2 space, parent-relative, quaternion signs kept continuous
         ganims = {str(a.get("name", "")): a for a in gj.get("animations", [])}
         anim_report, missing = [], []
-        for slot_name, src, mode in slots:
+        for slot_name, src, mode, slot_tt, slot_ev in slots:
             ga = ganims.get(src)
             if ga is None:
                 missing.append(src)
@@ -1014,7 +1032,11 @@ async def handle_export_creature_mdl(arguments: Dict[str, Any]) -> Dict[str, Any
             else:
                 times = [float(t - frames[0]) for t in frames]
                 length = max(times[-1], 1.0 / fps)
-            anim = Animation(name=slot_name, length=length, transition_time=trans, anim_root=resref)
+            anim = Animation(name=slot_name, length=length, transition_time=trans if slot_tt is None else slot_tt, anim_root=resref)
+            bad_ev = [n for n, t in slot_ev if t > length + 1e-6]
+            if bad_ev:
+                return json_content({"error": f"events past the end of {slot_name}: {bad_ev}"})
+            anim.events = [AnimEvent(time=t, name=n) for n, t in sorted(slot_ev, key=lambda e: e[1])]
             for j in joints:
                 an = ModelNode(name=jname[j], flags=int(NodeFlags.HEADER))
                 # "columns" is the on-disk key width; the writer falls back to 1 without it and keeps only x.
@@ -1025,7 +1047,8 @@ async def handle_export_creature_mdl(arguments: Dict[str, Any]) -> Dict[str, Any
                 anim.nodes.append(an)
             model.animations.append(anim)
             anim_report.append({"slot": slot_name, "source": src + ("" if mode == "all" else "@" + mode),
-                                "frames": len(frames), "length": round(length, 4)})
+                                "frames": len(frames), "length": round(length, 4), "transition_time": anim.transition_time,
+                                "events": [[e.name, round(e.time, 4)] for e in anim.events]})
         if missing:
             return json_content({"error": "GLB animations not found for some slots", "missing": missing,
                                  "available": sorted(ganims)[:200]})
@@ -1148,8 +1171,11 @@ def get_tools() -> List[Dict[str, Any]]:
                     "glb_path": {"type": "string", "description": "Absolute path to the GLB (Blender: export_yup off, sampled actions)"},
                     "resref": {"type": "string"},
                     "output_dir": {"type": "string"},
-                    "slots": {"type": "array", "description": "[{slot, source, mode: all|first|last}] or [slot, 'source@last']"},
+                    "slots": {"type": "array", "description": "[{slot, source, mode: all|first|last, transition_time?, events?: [[name, seconds]]}] or [slot, 'source@last']"},
                     "texture": {"type": "string"},
+                    "textures": {"type": "object", "description": "{GLB material name: texture resref}; parts never mix materials"},
+                    "shadow": {"type": "boolean", "description": "false = no shadow on the skin parts (big creatures)"},
+                    "max_faces_per_part": {"type": "integer", "description": "Default 10000 (KOTOR meshes hold < 32767 corners)"},
                     "scale": {"type": "number"}, "facing_deg": {"type": "number"},
                     "ground": {"type": "boolean"}, "centre": {"type": "string", "description": "xy (default), x, y or none"},
                     "offset": {"type": "array", "items": {"type": "number"}, "description": "Explicit K2 offset; replaces ground/centre"},
