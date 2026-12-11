@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.GUI.Display",
-    "file_count": 332,
+    "file_count": 353,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -201,7 +201,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_DIALOGS_QT_SETTINGS_DIALOG",
             "source_path": "src/gui/dialogs/qt_settings_dialog.py",
             "packaged_path": "Python/src/gui/dialogs/qt_settings_dialog.py",
-            "sha256": "d42ce40e9c0ed2336aa99588dd58efa93269d909fc8f6a660573b0948228e50c"
+            "sha256": "0390939ddcf9cc594388d46eeef19db6da9bb0f6685601d5a81b75e529806769"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_DIALOGS_UNREAL_CONVERSION_DIALOG",
@@ -357,7 +357,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_LIBTHEME_QT_STYLESHEET_BUILDER",
             "source_path": "src/gui/libtheme/qt_stylesheet_builder.py",
             "packaged_path": "Python/src/gui/libtheme/qt_stylesheet_builder.py",
-            "sha256": "9c6cd35750a5375f21d7ab1d8b2f20757a4c4f14a035f6dc7cc27df0df45783f"
+            "sha256": "7be40535385b2df0fa0d286b9853f5130d16390fdb6be8d01f07bc5f6fcd144e"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_LIBTHEME_STYLE_TOKENS",
@@ -646,6 +646,132 @@
             "source_path": "src/gui/lighting/uv_channel_info.py",
             "packaged_path": "Python/src/gui/lighting/uv_channel_info.py",
             "sha256": "c7669b386f4c830f3b6de0ac9b0812b156ab694ee8ea552a5a1f328eb18dc27d"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_INIT",
+            "source_path": "src/gui/modkit/__init__.py",
+            "packaged_path": "Python/src/gui/modkit/__init__.py",
+            "sha256": "d41316363c60e5fb3a72ef10579bc3864b88e3a8373729d1c7f32fc530ae46ea"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_AUDIO_PLAYER",
+            "source_path": "src/gui/modkit/audio_player.py",
+            "packaged_path": "Python/src/gui/modkit/audio_player.py",
+            "sha256": "7c0897e11271915da3c50b9fbd9be9c7c0ed8848eb721329e3433a9cc1dbb71c"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_BUILD_PAGE",
+            "source_path": "src/gui/modkit/build_page.py",
+            "packaged_path": "Python/src/gui/modkit/build_page.py",
+            "sha256": "a2c0be0b06f670e6d63f631a086de9f9f48ebe00796ffc2071e99672c4fe730b"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_CONTEXT",
+            "source_path": "src/gui/modkit/context.py",
+            "packaged_path": "Python/src/gui/modkit/context.py",
+            "sha256": "39c5eb7512dd336139b85dc1707b79d89b89f8833a55f9c16f957d6c76c9d428"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_GRAPH_CANVAS",
+            "source_path": "src/gui/modkit/graph_canvas.py",
+            "packaged_path": "Python/src/gui/modkit/graph_canvas.py",
+            "sha256": "0c92a0202d14e82b6acfc188ae3710aed8363acf026c5e0b472c36565b611125"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_GUIDE_PAGE",
+            "source_path": "src/gui/modkit/guide_page.py",
+            "packaged_path": "Python/src/gui/modkit/guide_page.py",
+            "sha256": "b1ac74cfb0f994a7bafb07959dc8d6ad932d39bcc2ffd956b58b94e43bdc6272"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_HOTKEYS_PAGE",
+            "source_path": "src/gui/modkit/hotkeys_page.py",
+            "packaged_path": "Python/src/gui/modkit/hotkeys_page.py",
+            "sha256": "77703afd04f2e87b48b4164d959586f64f52f05a21bc5e90d6ef5d6fec1bbe17"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_JOURNAL_PAGE",
+            "source_path": "src/gui/modkit/journal_page.py",
+            "packaged_path": "Python/src/gui/modkit/journal_page.py",
+            "sha256": "52a76523226d6cce8d9551181ad8ccb1816a50f5210a75ab20d8eea38fdbbdcb"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_LOOK_PANEL",
+            "source_path": "src/gui/modkit/look_panel.py",
+            "packaged_path": "Python/src/gui/modkit/look_panel.py",
+            "sha256": "9b9a1b5270be6cc8d1f44bdb0e3def79cb0efd46ad8e94417493041c8fe2ac23"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_MODS_PAGE",
+            "source_path": "src/gui/modkit/mods_page.py",
+            "packaged_path": "Python/src/gui/modkit/mods_page.py",
+            "sha256": "04e99115b2dfad01db705907608b459fa5637717961c6935b4e4cc46e60eedcb"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_QUESTS_PAGE",
+            "source_path": "src/gui/modkit/quests_page.py",
+            "packaged_path": "Python/src/gui/modkit/quests_page.py",
+            "sha256": "2a5b04f380200ce57f4fd1ec29acd6a49eb69c66abba1da85c4fc0da8aada55c"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_QUICK_JUMP",
+            "source_path": "src/gui/modkit/quick_jump.py",
+            "packaged_path": "Python/src/gui/modkit/quick_jump.py",
+            "sha256": "3bccf53c02627c62a8bc90473352efab820bb70d51849ed9b83a8df1f1ac6064"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_RESOURCE_EDITORS",
+            "source_path": "src/gui/modkit/resource_editors.py",
+            "packaged_path": "Python/src/gui/modkit/resource_editors.py",
+            "sha256": "859e8e64984cc945ecfa4b8b9f972e01092712b2c3eea277c3bb2b0ac0008fb4"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_RESOURCES_PAGE",
+            "source_path": "src/gui/modkit/resources_page.py",
+            "packaged_path": "Python/src/gui/modkit/resources_page.py",
+            "sha256": "bce384d349c8bcabe42309e869e7019885f806c4978fd5fa17f98644827dd3f3"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_RULES_PAGE",
+            "source_path": "src/gui/modkit/rules_page.py",
+            "packaged_path": "Python/src/gui/modkit/rules_page.py",
+            "sha256": "8e7b2b81e5d1c20856e25e4de5f90837a39ba8b0a16cdf7ac1c58f7bd874b969"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_SAVES_PAGE",
+            "source_path": "src/gui/modkit/saves_page.py",
+            "packaged_path": "Python/src/gui/modkit/saves_page.py",
+            "sha256": "f8bc9dc21f289db10669fbd4b81fe8cd2616527f263689189246471ab71c1419"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_SEQUENCES_PAGE",
+            "source_path": "src/gui/modkit/sequences_page.py",
+            "packaged_path": "Python/src/gui/modkit/sequences_page.py",
+            "sha256": "2bcca9acc8a353672d8cbf690c947213ec1def506a82b3cd8d86283aa8c7e1ba"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_TIMELINE_VIEW",
+            "source_path": "src/gui/modkit/timeline_view.py",
+            "packaged_path": "Python/src/gui/modkit/timeline_view.py",
+            "sha256": "84cde11400c9a8b4693a7b26a980e413f8129b432c4212d73a672c6ef1083954"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_UI",
+            "source_path": "src/gui/modkit/ui.py",
+            "packaged_path": "Python/src/gui/modkit/ui.py",
+            "sha256": "23bcb6708f5c69c877a2295e40b7c4fc3c91cd43bf430353d2da1f55124f4009"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_WORKSPACE_SHELL",
+            "source_path": "src/gui/modkit/workspace_shell.py",
+            "packaged_path": "Python/src/gui/modkit/workspace_shell.py",
+            "sha256": "fda603e8f05455fc8078bfc5eb8f1c3249dc6de113fab838fe11cca12a201ee9"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_WORLD_PANEL",
+            "source_path": "src/gui/modkit/world_panel.py",
+            "packaged_path": "Python/src/gui/modkit/world_panel.py",
+            "sha256": "053983763d96a75bb46b23f1770a6d6dd1790eb06a15fb111c1f64cb32e8e72e"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_PANELS_INIT",
@@ -1449,7 +1575,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_VIEWPORTS_QT_TRANSFORM_TYPEIN_BAR",
             "source_path": "src/gui/viewports/qt_transform_typein_bar.py",
             "packaged_path": "Python/src/gui/viewports/qt_transform_typein_bar.py",
-            "sha256": "f6f12afd96b72240c678b4c948077029ab808d74ee369d239db418e51d308276"
+            "sha256": "0d035c100a720307397c1ab27e209fea81b0faf7db057c51346f33c58e0aeb51"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_VIEWPORTS_QT_UV_VIEWER",
@@ -1797,7 +1923,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_SHARED_MAIN_LAYOUT",
             "source_path": "src/gui/windows/application_core/shared/main_layout.py",
             "packaged_path": "Python/src/gui/windows/application_core/shared/main_layout.py",
-            "sha256": "b639521f54247f5ff0c4b0f831913c8429088a2048993d7cbc811b5599905c81"
+            "sha256": "bee151c29f34ffbd4e6668ab2315950d844dc9e37e806c96733ce192ecae33b6"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_SHARED_MODEL_IO",
@@ -1839,7 +1965,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_SHARED_SCENE_WORKFLOW",
             "source_path": "src/gui/windows/application_core/shared/scene_workflow.py",
             "packaged_path": "Python/src/gui/windows/application_core/shared/scene_workflow.py",
-            "sha256": "13a3da595ee622297aad12cb380e0f90daec8c402b294cd633462bfc5b778b37"
+            "sha256": "86813b4d52a616958a3e9c6b13b415e0c53207ae95480c2e6fa89ee8fc4ae952"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_SHARED_SCRIPTING_STUDIO_WORKFLOW",
@@ -1863,7 +1989,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_SHARED_THEME_LAYOUT",
             "source_path": "src/gui/windows/application_core/shared/theme_layout.py",
             "packaged_path": "Python/src/gui/windows/application_core/shared/theme_layout.py",
-            "sha256": "827bbc3e75d0bcb429e30cba2489d3b8d36bfac72e28174cb2f32b05ad7e4e37"
+            "sha256": "ff46225f30c0221a372de15ba87c32f40a15da92df50587663e6b5d7818f0374"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_SHARED_UNDO_STACK",
@@ -1881,7 +2007,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_SHARED_WINDOW_CHROME",
             "source_path": "src/gui/windows/application_core/shared/window_chrome.py",
             "packaged_path": "Python/src/gui/windows/application_core/shared/window_chrome.py",
-            "sha256": "a2b2ec2620e264b2fb6755cbe1004e783ccaefe2b7ad99cfd5c2424ca38de3ed"
+            "sha256": "739b9ec08a053ebd8d93148d77bc392091036007222a7ab23275a4aacc017114"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_SHARED_WINDOW_LIFECYCLE",
@@ -1899,7 +2025,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_SHARED_WORKSPACE_PRESETS",
             "source_path": "src/gui/windows/application_core/shared/workspace_presets.py",
             "packaged_path": "Python/src/gui/windows/application_core/shared/workspace_presets.py",
-            "sha256": "ed57af0c2cd116c99022f518b60081e7415abe118bd41f588f1c2d7f862c0ef4"
+            "sha256": "d1aa27dcf7102b72a493148bfd1138e4b099f318865309ae5c6206b66a60da3b"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_TOOLBOXES_INIT",
@@ -1911,7 +2037,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_APPLICATION_CORE_TOOLBOXES_WORKSPACE_DOCKS",
             "source_path": "src/gui/windows/application_core/toolboxes/workspace_docks.py",
             "packaged_path": "Python/src/gui/windows/application_core/toolboxes/workspace_docks.py",
-            "sha256": "935c94e1fa5e988227623fa44bc69a26d503c09735381bc4ad08413965b80211"
+            "sha256": "839e80990a9c15dca93a8f73b251b508a2017f6927b26a19e63c1719c5add300"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_PROGRESS_TOAST",
@@ -1947,7 +2073,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_QT_MAIN_WINDOW",
             "source_path": "src/gui/windows/qt_main_window.py",
             "packaged_path": "Python/src/gui/windows/qt_main_window.py",
-            "sha256": "4124a3fea6750ae542dda2f326bcff1585170d4ec5955c4068b1e16673d15b59"
+            "sha256": "75c987deee41946426d16bc0529f5767b35e392bb5fd234a380d83a764ef87b3"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_QT_SCRIPTING_BLUEPRINT_PAGE",

@@ -1,0 +1,135 @@
+<theme id="ghost_night" name="Ghost Night" version="1">
+    <metadata>
+        <author>GhostStudio</author>
+        <description>Near-black workspace with the GhostStudio green accent.</description>
+        <mode>dark</mode>
+    </metadata>
+    <styles>
+        <style name="tab.mode" value="flat"/>
+        <style name="matrixBar.style" value="disabled"/>
+        <style name="splash.surfaceStyle" value="matte"/>
+    </styles>
+    <colors>
+        <color name="window.background" value="#0B0E0D"/>
+        <color name="window.text" value="#E6EDEA"/>
+        <color name="panel.background" value="#121716"/>
+        <color name="panel.altBackground" value="#171D1B"/>
+        <color name="panel.backgroundAlt" value="#171D1B"/>
+        <color name="panel.border" value="#26302D"/>
+        <color name="panel.headerBackground" value="#121716"/>
+        <color name="panel.headerText" value="#E6EDEA"/>
+        <color name="groupbox.border" value="#26302D"/>
+        <color name="groupbox.title" value="#8FA09A"/>
+        <color name="viewport.background" value="#090C0B"/>
+        <color name="viewport.border" value="#26302D"/>
+        <color name="viewport.text" value="#8FA09A"/>
+        <color name="viewport.gridMajor" value="#24302C"/>
+        <color name="viewport.gridMinor" value="#161D1B"/>
+        <color name="viewport.helper.meshHover" value="#2BB8A3"/>
+        <color name="viewport.helper.light" value="#FFD24A"/>
+        <color name="viewport.helper.lightSelected" value="#E6F2FF"/>
+        <color name="viewport.helper.camera" value="#B4D2DC"/>
+        <color name="viewport.helper.cameraSelected" value="#FFD658"/>
+        <color name="viewport.helper.null" value="#A3B8D1"/>
+        <color name="viewport.helper.nullSelected" value="#FFD658"/>
+        <color name="toolbar.background" value="#0B0E0D"/>
+        <color name="toolbar.border" value="#26302D"/>
+        <color name="viewportToolbar.background" value="#121716"/>
+        <color name="viewportToolbar.border" value="#26302D"/>
+        <color name="transformBar.background" value="#121716"/>
+        <color name="transformBar.border" value="#26302D"/>
+        <color name="button.background" value="#161C1A"/>
+        <color name="button.hover" value="#1F2825"/>
+        <color name="button.pressed" value="#101513"/>
+        <color name="button.checked" value="#1D3B30"/>
+        <color name="button.checkedText" value="#7CF0BD"/>
+        <color name="button.text" value="#E6EDEA"/>
+        <color name="button.accentText" value="#04150D"/>
+        <color name="button.disabledBackground" value="#121716"/>
+        <color name="button.disabledText" value="#56635E"/>
+        <color name="input.background" value="#0E1211"/>
+        <color name="input.text" value="#E6EDEA"/>
+        <color name="input.border" value="#26302D"/>
+        <color name="input.focusBorder" value="#3DDC97"/>
+        <color name="spinbox.buttonBackground" value="#171D1B"/>
+        <color name="spinbox.buttonHover" value="#1F2825"/>
+        <color name="spinbox.buttonPressed" value="#101513"/>
+        <color name="spinbox.buttonBorder" value="#26302D"/>
+        <color name="spinbox.arrow" value="#E6EDEA"/>
+        <color name="tab.background" value="#121716"/>
+        <color name="tab.selectedBackground" value="#0B0E0D"/>
+        <color name="tab.inactiveBackground" value="#121716"/>
+        <color name="tab.text" value="#8FA09A"/>
+        <color name="tab.selectedText" value="#E6EDEA"/>
+        <color name="table.background" value="#0E1211"/>
+        <color name="table.text" value="#E6EDEA"/>
+        <color name="table.headerBackground" value="#121716"/>
+        <color name="table.headerText" value="#8FA09A"/>
+        <color name="table.grid" value="#26302D"/>
+        <color name="tree.background" value="#0E1211"/>
+        <color name="tree.text" value="#E6EDEA"/>
+        <color name="scrollbar.background" value="#0B0E0D"/>
+        <color name="scrollbar.handle" value="#2C3834"/>
+        <color name="selection.background" value="#1E4D3B"/>
+        <color name="selection.text" value="#E6FFF4"/>
+        <color name="text.primary" value="#E6EDEA"/>
+        <color name="text.secondary" value="#8FA09A"/>
+        <color name="text.disabled" value="#56635E"/>
+        <color name="text.gold" value="#D8C66A"/>
+        <color name="accent.primary" value="#3DDC97"/>
+        <color name="accent.secondary" value="#2BB8A3"/>
+        <color name="axis.x" value="#F06969"/>
+        <color name="axis.y" value="#3DDC97"/>
+        <color name="axis.z" value="#4FA3FF"/>
+        <color name="axis.text" value="#04150D"/>
+        <color name="matrixBar.background" value="#0B0E0D"/>
+        <color name="matrixBar.glyph" value="#3DDC97"/>
+        <color name="matrixBar.text" value="#E6EDEA"/>
+        <color name="matrixBar.subtext" value="#8FA09A"/>
+        <color name="matrixBar.metaText" value="#56635E"/>
+        <color name="matrixBar.ipcText" value="#56635E"/>
+        <color name="splash.background" value="#0B0E0D"/>
+        <color name="splash.panel" value="#121716"/>
+        <color name="splash.brandBackground" value="#121716"/>
+        <color name="splash.progressBackground" value="#171D1B"/>
+        <color name="splash.border" value="#26302D"/>
+        <color name="splash.text" value="#E6EDEA"/>
+        <color name="splash.secondaryText" value="#8FA09A"/>
+        <color name="splash.accent" value="#3DDC97"/>
+        <color name="splash.progressTrack" value="#171D1B"/>
+        <color name="splash.progressFill" value="#3DDC97"/>
+        <color name="warning" value="#F0B955"/>
+        <color name="error" value="#F06969"/>
+        <color name="success" value="#3DDC97"/>
+    </colors>
+    <fonts>
+        <font role="default" family="Segoe UI" size="9"/>
+        <font role="monospace" family="Consolas" size="9"/>
+        <font role="heading" family="Segoe UI" size="11" weight="bold"/>
+        <font role="matrix" family="Segoe UI" size="9"/>
+    </fonts>
+    <icons>
+        <provider>qtawesome</provider>
+        <defaultMode>iconText</defaultMode>
+        <size role="toolbar" value="18"/>
+        <size role="largeToolbar" value="24"/>
+    </icons>
+    <metrics>
+        <metric name="border.radius" value="4"/>
+        <metric name="toolbar.height" value="34"/>
+        <metric name="toolbar.iconSize" value="18"/>
+        <metric name="toolbar.spacing" value="4"/>
+        <metric name="button.height" value="20"/>
+        <metric name="button.minWidth" value="16"/>
+        <metric name="button.paddingX" value="10"/>
+        <metric name="button.paddingY" value="2"/>
+        <metric name="toolbutton.paddingX" value="4"/>
+        <metric name="input.height" value="20"/>
+        <metric name="panel.margin" value="4"/>
+        <metric name="panel.spacing" value="4"/>
+        <metric name="splitter.handleWidth" value="5"/>
+        <metric name="tab.height" value="18"/>
+        <metric name="tab.width" value="40"/>
+        <metric name="statusbar.height" value="32"/>
+    </metrics>
+</theme>

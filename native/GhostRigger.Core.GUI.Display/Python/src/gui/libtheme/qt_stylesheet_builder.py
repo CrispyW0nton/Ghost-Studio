@@ -254,6 +254,10 @@ class QtStylesheetBuilder:
             min-height: {m('button.height', 28)}px;
             min-width: {m('button.minWidth', 76)}px;
         }}
+        QToolButton {{
+            padding-left: {m('toolbutton.paddingX', button_padding_x)}px;
+            padding-right: {m('toolbutton.paddingX', button_padding_x)}px;
+        }}
         QPushButton:hover, QToolButton:hover {{
             background: {c('button.hover')};
             color: {c('accent.primary')};
@@ -442,4 +446,95 @@ class QtStylesheetBuilder:
             color: {c('viewport.text')};
             border: 1px solid {c('viewport.border')};
         }}
+        {self._workspace_rules(theme)}
+        """
+
+    @staticmethod
+    def _workspace_rules(theme: Theme) -> str:
+        """Rules for the workspace tabs, header tools, page cards and notices."""
+        c = theme.color
+        size = theme.font("default").size
+        return f"""
+        QLabel, QCheckBox, QRadioButton {{ background: transparent; }}
+        QLabel[msRole="title"] {{ font-size: {size + 7}pt; font-weight: 600; color: {c('text.primary')}; }}
+        QLabel[msRole="heading"] {{ font-size: {size + 2}pt; font-weight: 600; color: {c('text.primary')}; }}
+        QLabel[msRole="eyebrow"] {{ font-size: {max(7, size - 1)}pt; font-weight: 600; color: {c('accent.primary')}; }}
+        QLabel[msRole="muted"] {{ color: {c('text.secondary')}; }}
+        QLabel[msRole="mono"] {{ font-family: {theme.font('monospace').family}; color: {c('text.secondary')}; }}
+        QLabel[msRole="badge"] {{
+            background: {c('button.checked')}; color: {c('button.checkedText')};
+            border-radius: 8px; padding: 1px 8px; font-size: {max(7, size - 1)}pt;
+        }}
+        QFrame#MsCard {{
+            background: {c('panel.background')};
+            border: 1px solid {c('panel.border')};
+            border-radius: 6px;
+        }}
+        QFrame#MsCard > QWidget {{ background: transparent; }}
+        QFrame#MsCard > QAbstractButton {{ background: {c('button.background')}; }}
+        QFrame#MsCard > QAbstractButton[accent="true"] {{ background: {c('accent.primary')}; }}
+        QFrame#MsCard > QLineEdit, QFrame#MsCard > QComboBox, QFrame#MsCard > QAbstractSpinBox,
+        QFrame#MsCard > QAbstractItemView, QFrame#MsCard > QTextEdit, QFrame#MsCard > QPlainTextEdit {{
+            background: {c('input.background')};
+        }}
+        QPushButton[accent="true"]:hover {{ background: {c('accent.secondary')}; color: {c('button.accentText')}; }}
+        QFrame#WorkspaceBar {{ background: {c('panel.background')}; border-bottom: 1px solid {c('panel.border')}; }}
+        QTabBar#WorkspaceTabs, QTabBar#WorkspaceTabs::tab {{ background: transparent; border: 0; }}
+        QTabBar#WorkspaceTabs::tab {{
+            color: {c('text.secondary')};
+            font-size: {size + 1}pt;
+            padding: 6px 13px;
+            min-width: 0;
+            border-bottom: 2px solid transparent;
+        }}
+        QTabBar#WorkspaceTabs::tab:hover {{ color: {c('text.primary')}; background: transparent; }}
+        QTabBar#WorkspaceTabs::tab:selected {{ color: {c('accent.primary')}; border-bottom: 2px solid {c('accent.primary')}; }}
+        QTabBar#WorkspaceTabs:focus {{ border: 0; }}
+        QToolButton#StudioLauncher {{
+            background: transparent; border: 0; color: {c('text.secondary')}; padding: 5px 9px; font-size: {size + 1}pt;
+        }}
+        QToolButton#StudioLauncher:hover {{ color: {c('accent.primary')}; background: {c('button.hover')}; }}
+        QToolButton#StudioLauncher::menu-indicator {{ image: none; }}
+        QFrame#CommandBarHost, QFrame#HeaderBar {{ border-top: 0; border-bottom: 0; }}
+        QLabel#ShellSceneName {{ font-size: {size + 1}pt; font-weight: 600; color: {c('text.primary')}; }}
+        QLabel#ShellSceneState[dirty="true"] {{ color: {c('warning')}; }}
+        QPushButton#QuickJumpButton {{
+            background: {c('input.background')}; color: {c('text.secondary')};
+            text-align: left; padding: 3px 12px; min-width: 230px;
+        }}
+        QPushButton#QuickJumpButton:hover {{ border-color: {c('accent.primary')}; }}
+        QDialog#QuickJump {{ background: {c('panel.background')}; border: 1px solid {c('accent.primary')}; }}
+        QDialog#QuickJump QLineEdit {{ font-size: {size + 4}pt; padding: 8px 10px; }}
+        QDialog#QuickJump QListWidget {{ border: 0; background: transparent; }}
+        QListView::item, QTreeView::item {{ padding: 3px 4px; }}
+        QListView::item:hover, QTreeView::item:hover {{ background: {c('button.hover')}; }}
+        QListView::item:selected, QTableView::item:selected {{
+            background: {c('selection.background')}; color: {c('selection.text')};
+        }}
+        QHeaderView::section {{ border: 0; border-bottom: 1px solid {c('panel.border')}; padding: 6px 4px; }}
+        QScrollBar:vertical {{ width: 11px; }}
+        QScrollBar:horizontal {{ height: 11px; }}
+        QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; border: 0; }}
+        QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+        QPushButton[accent="true"]:disabled, QToolButton[accent="true"]:disabled,
+        QFrame#MsCard > QAbstractButton[accent="true"]:disabled {{
+            background: {c('button.disabledBackground')};
+            color: {c('button.disabledText', c('text.disabled'))};
+            border-color: {c('panel.border')};
+        }}
+        #TransformTypeInBar QComboBox, #TransformTypeInBar QLineEdit,
+        #ViewportToolbar QComboBox, #ViewportToolbarBand QComboBox {{ min-height: 16px; padding: 0 4px; }}
+        QStatusBar::item {{ border: 0; }}
+        QStatusBar QLabel {{ padding: 0 6px; color: {c('text.secondary')}; }}
+        QDockWidget {{ color: {c('text.secondary')}; font-weight: 600; }}
+        QDockWidget::title {{ background: {c('panel.background')}; padding: 6px 8px; }}
+        QFrame#ShellToast {{
+            background: {c('panel.backgroundAlt')};
+            border: 1px solid {c('panel.border')};
+            border-left: 3px solid {c('accent.secondary')};
+            border-radius: 4px;
+        }}
+        QFrame#ShellToast[level="success"] {{ border-left-color: {c('success')}; }}
+        QFrame#ShellToast[level="warning"] {{ border-left-color: {c('warning')}; }}
+        QFrame#ShellToast[level="error"] {{ border-left-color: {c('error')}; }}
         """

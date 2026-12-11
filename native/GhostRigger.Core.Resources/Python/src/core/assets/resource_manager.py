@@ -1070,8 +1070,6 @@ class _GameInstall:
                         if key in self._loose_audio:
                             continue
                         path = os.path.join(current_dir, filename)
-                        if not os.path.isfile(path):
-                            continue
                         self._loose_audio[key] = (path, res_type)
                         indexed += 1
             except OSError:

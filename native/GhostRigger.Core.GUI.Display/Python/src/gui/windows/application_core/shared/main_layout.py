@@ -52,7 +52,9 @@ class MainWindowLayoutMixin:
         top_layout.setContentsMargins(3, 0, 3, 0)
         top_layout.setSpacing(0)
         top_layout.addWidget(self._make_header())
+        top_layout.addWidget(self._make_workspace_bar())
         top_layout.addWidget(self._make_command_bar())
+        self._label_command_bar()
         self.reserved_top_shell = top_shell
         self.reserved_top_layout = top_layout
 
@@ -71,7 +73,7 @@ class MainWindowLayoutMixin:
         root = QtWidgets.QVBoxLayout(central)
         root.setContentsMargins(3, 0, 3, 3)
         root.setSpacing(0)
-        self.setCentralWidget(central)
+        self.setCentralWidget(self._make_workspace_stack(central))
 
         self.content_browser_panel = QtContentBrowserPanel(self)
         self.library_panel = self.content_browser_panel

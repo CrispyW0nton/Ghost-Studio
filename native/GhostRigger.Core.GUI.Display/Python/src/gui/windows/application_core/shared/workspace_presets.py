@@ -173,7 +173,7 @@ class WorkspaceSwitcher(QtWidgets.QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
 
-        label = QtWidgets.QLabel("Workspace", self)
+        label = QtWidgets.QLabel("Panels", self)
         label.setObjectName("WorkspaceSwitcherLabel")
         label.setStyleSheet("background:transparent;")
         layout.addWidget(label)

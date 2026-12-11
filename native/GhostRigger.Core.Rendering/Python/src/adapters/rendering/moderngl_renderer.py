@@ -41,6 +41,7 @@ class ModernGLRenderer(GpuRenderer):
         self.bloom_enabled = bool(settings.bloom_enabled)
         self.bloom_threshold = max(0.0, min(2.0, float(settings.bloom_threshold)))
         self.bloom_strength = max(0.0, min(1.0, float(settings.bloom_strength)))
+        self.look = settings.look
 
     def is_available(self) -> bool:
         try:

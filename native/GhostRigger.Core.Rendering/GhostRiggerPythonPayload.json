@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Rendering",
-    "file_count": 139,
+    "file_count": 140,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -84,6 +84,12 @@
             "sha256": "68e074f4f16b10b2aded0c1936caf87b347f0bb6a53f3d14a706cb9c3daab0c7"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_LOOK",
+            "source_path": "src/adapters/rendering/moderngl_look.py",
+            "packaged_path": "Python/src/adapters/rendering/moderngl_look.py",
+            "sha256": "b58d0f8342260a8bc59509fccd65fda45896ad07de5e778a67f0384b2a74d77f"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_PARTICLES",
             "source_path": "src/adapters/rendering/moderngl_particles.py",
             "packaged_path": "Python/src/adapters/rendering/moderngl_particles.py",
@@ -93,13 +99,13 @@
             "resource_name": "PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_RENDERER",
             "source_path": "src/adapters/rendering/moderngl_renderer.py",
             "packaged_path": "Python/src/adapters/rendering/moderngl_renderer.py",
-            "sha256": "d3658256999b46892ff0a60212702de7443c66eafe99648ff729acd63579cdf8"
+            "sha256": "c1245d7df03667e060d716f4588c0e91938e3d915c695238c97d4986a7803f1a"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_RENDERER_IMPL",
             "source_path": "src/adapters/rendering/moderngl_renderer_impl.py",
             "packaged_path": "Python/src/adapters/rendering/moderngl_renderer_impl.py",
-            "sha256": "7bfe66dc84ceff17fbb3daa85f29bfc44a866106a3469bca071fd97a68c0a0b6"
+            "sha256": "73d2348c0d245f5b2d5a802ca13cfca1f5f012667fcda88263d290c5080c708b"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_RESOURCES",
@@ -747,7 +753,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_RENDERING_RENDERER_SETTINGS",
             "source_path": "src/core/rendering/renderer_settings.py",
             "packaged_path": "Python/src/core/rendering/renderer_settings.py",
-            "sha256": "db2f7891c9cd40bcd998012efb1ba61ff704f3c48e88d6bdb5f320a539fa11cd"
+            "sha256": "28e845ee1b6f2d349ac4064a720aa9473aea3bfa94a9748f4c5ddf24eca5949a"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_RENDERING_SKELETON_RENDER_DATA",

@@ -194,6 +194,7 @@ from src.gui.windows.application_core.application_core_lib.shared.main_layout im
 from src.gui.windows.application_core.application_core_lib.shared.window_chrome import WindowChromeMixin
 from src.gui.windows.application_core.application_core_lib.shared.theme_layout import ThemeLayoutMixin
 from src.gui.windows.application_core.application_core_lib.toolboxes.workspace_docks import WorkspaceDockMixin
+from src.gui.modkit.workspace_shell import WorkspaceShellMixin
 from src.gui.windows.application_core.application_core_lib.shared.workers import (
     AnimationLibraryScanWorker,
     AutoDetectWorker,
@@ -256,6 +257,7 @@ class QtGhostRiggerMainWindow(
     StartupLibraryMixin,
     EditorServicesMixin,
     WorkspaceDockMixin,
+    WorkspaceShellMixin,
     QtWidgets.QMainWindow,
 ):
     APP_TITLE = "GhostStudio  //  Odyssey Engine Pipeline v6.1"
@@ -410,6 +412,7 @@ class QtGhostRiggerMainWindow(
         self.theme_manager.apply_current_theme(self)
         self.layout_manager.apply_current_layout(self)
         self._build_statusbar()
+        self._finish_workspace_shell()
         self._refresh_scene_view()
         self.scene_manager.active_scene.mark_clean()
         self._update_scene_chrome()
@@ -438,6 +441,11 @@ class QtGhostRiggerMainWindow(
             overrides = theme_layout.get("layout_overrides")
             if isinstance(overrides, dict):
                 overrides.pop("default", None)
+            if not theme_layout.get("shell_version"):
+                # First start with the workspace tabs: move the plain default theme to the one designed for them.
+                if theme_layout.get("selected_theme") in (None, "", "default"):
+                    theme_layout["selected_theme"] = "ghost_night"
+                theme_layout["shell_version"] = 2
         self.settings_data["show_adjust_pivot_toolbox"] = False
 
     def resizeEvent(self, event):

@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Resources",
-    "file_count": 22,
+    "file_count": 25,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -27,7 +27,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_ASSETS_RESOURCE_MANAGER",
             "source_path": "src/core/assets/resource_manager.py",
             "packaged_path": "Python/src/core/assets/resource_manager.py",
-            "sha256": "26ad885664ab592be5d7597f0319b35ef789a6818c5a0f63432e0e383750fca9"
+            "sha256": "2cc577431d544188b868e42cc110192d96ffc4e942091a8bd8b006dc750c479d"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_GAME_INIT",
@@ -90,6 +90,12 @@
             "sha256": "b02b90ff851d70042f893ea753a9195828e8907719db979554e093be125d7ba2"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_CORE_RESOURCES_GFF_TEXT_PATCH",
+            "source_path": "src/core/resources/gff_text_patch.py",
+            "packaged_path": "Python/src/core/resources/gff_text_patch.py",
+            "sha256": "8348944b33e27682c5a050a3045c80a22d7e36924da0f220723f3ca50d657f79"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_CORE_RESOURCES_HEAD_DONOR_CATALOG",
             "source_path": "src/core/resources/head_donor_catalog.py",
             "packaged_path": "Python/src/core/resources/head_donor_catalog.py",
@@ -102,10 +108,22 @@
             "sha256": "695a0ad08815faca32da40077f27ebf82c80b56a493e2221942d4ab2a87b1b68"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_CORE_RESOURCES_K2_SOUND",
+            "source_path": "src/core/resources/k2_sound.py",
+            "packaged_path": "Python/src/core/resources/k2_sound.py",
+            "sha256": "d179055d3f923b40fdc73ec87b68f3759dfd9d21d1b1739ccc6cff5098bc22ad"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_CORE_RESOURCES_KOTOR_AUDIO_PAYLOAD",
             "source_path": "src/core/resources/kotor_audio_payload.py",
             "packaged_path": "Python/src/core/resources/kotor_audio_payload.py",
             "sha256": "1cfca2f893df53caa45c227a15e4a08fac778524778c8065e62cb1965ac7aef5"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_RESOURCES_MDL_FIXED_FIELDS",
+            "source_path": "src/core/resources/mdl_fixed_fields.py",
+            "packaged_path": "Python/src/core/resources/mdl_fixed_fields.py",
+            "sha256": "e1876ee934dd414a9d67d622238e5fa46d10678de69b9140956e3effee4b9f36"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_RESOURCES_PLACEABLE_LIBRARY",

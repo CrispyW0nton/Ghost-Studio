@@ -39,7 +39,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_ASSETS_RESOURCE_MANAGER",
             "source_path": "src/core/assets/resource_manager.py",
             "packaged_path": "Python/src/core/assets/resource_manager.py",
-            "sha256": "26ad885664ab592be5d7597f0319b35ef789a6818c5a0f63432e0e383750fca9"
+            "sha256": "2cc577431d544188b868e42cc110192d96ffc4e942091a8bd8b006dc750c479d"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_PORTS_INIT",

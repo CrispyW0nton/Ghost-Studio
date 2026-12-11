@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Tools",
-    "file_count": 411,
+    "file_count": 432,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -27,7 +27,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_ASSETS_RESOURCE_MANAGER",
             "source_path": "src/core/assets/resource_manager.py",
             "packaged_path": "Python/src/core/assets/resource_manager.py",
-            "sha256": "26ad885664ab592be5d7597f0319b35ef789a6818c5a0f63432e0e383750fca9"
+            "sha256": "2cc577431d544188b868e42cc110192d96ffc4e942091a8bd8b006dc750c479d"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_CAMERA_INIT",
@@ -496,6 +496,132 @@
             "source_path": "src/core/lighting/uv_channel_info.py",
             "packaged_path": "Python/src/core/lighting/uv_channel_info.py",
             "sha256": "e9d4941fc20456873954b10c70a1b4e1247a87d772eac2caece1f06b56f51733"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_INIT",
+            "source_path": "src/core/modkit/__init__.py",
+            "packaged_path": "Python/src/core/modkit/__init__.py",
+            "sha256": "e9f47b94754173cdb0b1d77ab0ba1b61ef53c6a47b86aadbcd0e8adac390fe34"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_DIALOGUE_AUDIT",
+            "source_path": "src/core/modkit/dialogue_audit.py",
+            "packaged_path": "Python/src/core/modkit/dialogue_audit.py",
+            "sha256": "2ce29d633d4dbd77de9c2f047f0524b6c8e55799e3c3825014c10c86e2607b60"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_DIALOGUE_SIM",
+            "source_path": "src/core/modkit/dialogue_sim.py",
+            "packaged_path": "Python/src/core/modkit/dialogue_sim.py",
+            "sha256": "4f694f03028eaf1c68ef39c80ad0ac80e2da8143bee3381ce3c4c8cda9bbd082"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_LAA_PATCH",
+            "source_path": "src/core/modkit/laa_patch.py",
+            "packaged_path": "Python/src/core/modkit/laa_patch.py",
+            "sha256": "cfc4fca8232cc3d2b80b9a18746cb91746fdf4f675ee253d7f3174cd80972e69"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_LOOK_PRESETS",
+            "source_path": "src/core/modkit/look_presets.py",
+            "packaged_path": "Python/src/core/modkit/look_presets.py",
+            "sha256": "9e3914a9d5096aa30bbe12af5e7e58ab8c7d887c06645f5e1d831171acd23cb9"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_MESH_MERGE",
+            "source_path": "src/core/modkit/mesh_merge.py",
+            "packaged_path": "Python/src/core/modkit/mesh_merge.py",
+            "sha256": "c9b5c3326761d1f58d671583bc0e8c51ebcda5e9318dcb678be768f0d9bae5a0"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_MOD_PROFILES",
+            "source_path": "src/core/modkit/mod_profiles.py",
+            "packaged_path": "Python/src/core/modkit/mod_profiles.py",
+            "sha256": "bd8912fe477f1d9a4bc86029238a02e77f2eda18ea03c2d7dc12217bfeb0b924"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_MODULE_AUDIT",
+            "source_path": "src/core/modkit/module_audit.py",
+            "packaged_path": "Python/src/core/modkit/module_audit.py",
+            "sha256": "001b5974ff5ff55d2ce903d020ab1b85b60e341aae4358c5d1760ebea666631b"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_MODULE_SOUND",
+            "source_path": "src/core/modkit/module_sound.py",
+            "packaged_path": "Python/src/core/modkit/module_sound.py",
+            "sha256": "17cdab33dd442a63fe8705bd069c1a07f28d40e5fbff45e796743551efc87ab6"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_PREFABS",
+            "source_path": "src/core/modkit/prefabs.py",
+            "packaged_path": "Python/src/core/modkit/prefabs.py",
+            "sha256": "3972e1a31fe251ab238b3a6b29c88a2b7a7f6f4f2adb31d73b37d2d3428b74c3"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_PROJECT_STORE",
+            "source_path": "src/core/modkit/project_store.py",
+            "packaged_path": "Python/src/core/modkit/project_store.py",
+            "sha256": "a27647f7b383b4ecac5adc7174092326fbe4644924d2cc59a55448cbfa0597e6"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_QUEST_GRAPH",
+            "source_path": "src/core/modkit/quest_graph.py",
+            "packaged_path": "Python/src/core/modkit/quest_graph.py",
+            "sha256": "e52e8ea847beebcebd4774b881a09d799bf722edff076ec09dd4fb3d91e1f523"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_QUEST_SIM",
+            "source_path": "src/core/modkit/quest_sim.py",
+            "packaged_path": "Python/src/core/modkit/quest_sim.py",
+            "sha256": "281526858be69a2205fee2700517ae9c7f568e4e5e6b3d78a3698475d6434ec0"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_RELEASE_TOOLS",
+            "source_path": "src/core/modkit/release_tools.py",
+            "packaged_path": "Python/src/core/modkit/release_tools.py",
+            "sha256": "6edaa9a235ccde4612f29a079681707274b150b1b049f7cc5de5d2e844cc6cdb"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_RESOURCE_COMPARE",
+            "source_path": "src/core/modkit/resource_compare.py",
+            "packaged_path": "Python/src/core/modkit/resource_compare.py",
+            "sha256": "631968066e0d009a8b1dc593e1aa3a59f350b9c730022a2cabd0f18b856eb08d"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_RESOURCE_INDEX",
+            "source_path": "src/core/modkit/resource_index.py",
+            "packaged_path": "Python/src/core/modkit/resource_index.py",
+            "sha256": "d65a49fd492d74ea278e8585aace37184e3a7fabb0d2f086fdb7adb3167b945b"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_RPG_DATA",
+            "source_path": "src/core/modkit/rpg_data.py",
+            "packaged_path": "Python/src/core/modkit/rpg_data.py",
+            "sha256": "5eace77ac8efd32b2038f0e82051377901c141e1d8e37ca5f7d81e37d5479eb8"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_SAVE_GAME",
+            "source_path": "src/core/modkit/save_game.py",
+            "packaged_path": "Python/src/core/modkit/save_game.py",
+            "sha256": "6c990af56f99801374eba723b7897d8d17bd356667c5f5ebacbbdc6a76ade290"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_TSLPATCHER_PACKAGE",
+            "source_path": "src/core/modkit/tslpatcher_package.py",
+            "packaged_path": "Python/src/core/modkit/tslpatcher_package.py",
+            "sha256": "34ec8dbcd44f9df5c1e0f1e60e14734297ae0695a957c8bfe4679358886081a0"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_WAVE_AUDIO",
+            "source_path": "src/core/modkit/wave_audio.py",
+            "packaged_path": "Python/src/core/modkit/wave_audio.py",
+            "sha256": "a091ae79d38df97464b4e1f32f4630f0610779f7a1dc55b3a34950fa126f2228"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_WORLD_BUILDING",
+            "source_path": "src/core/modkit/world_building.py",
+            "packaged_path": "Python/src/core/modkit/world_building.py",
+            "sha256": "d324b90c7409b425227223b22bfa5699c9a86d0da0b20e23f4ccaa006c0e8a3a"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_INIT",
@@ -2037,7 +2163,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_MODULE_EDITOR_WINDOW",
             "source_path": "src/gui/windows/module_editor_window.py",
             "packaged_path": "Python/src/gui/windows/module_editor_window.py",
-            "sha256": "dd50638fc8992fc8534b43c8d9e3685518f4e564e7d3f5a844e7920517be35d8"
+            "sha256": "7ee38ee6670c20e2c4a421c95505c877ea56c6d177506ffc6459d3ea1f062a93"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_QT_BLUEPRINT_EDITOR",

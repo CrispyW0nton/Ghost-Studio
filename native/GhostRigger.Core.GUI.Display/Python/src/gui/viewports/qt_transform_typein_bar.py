@@ -86,6 +86,11 @@ def transform_bar_stylesheet(theme=None) -> str:
     QLineEdit:hover {{
         border-color:{c['input_focus']};
     }}
+    QComboBox QLineEdit {{
+        border:0;
+        padding:0;
+        min-height:0;
+    }}
     QToolButton {{
         background:{c['button_bg']};
         color:{c['button_text']};

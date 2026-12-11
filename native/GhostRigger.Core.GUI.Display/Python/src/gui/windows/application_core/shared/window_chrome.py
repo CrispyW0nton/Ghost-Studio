@@ -477,6 +477,7 @@ class WindowChromeMixin:
         file_menu.addAction(self.save_ascii_action)
         file_menu.addAction(self.export_scene_action)
         file_menu.addAction(self.export_binary_action)
+        file_menu.addAction("Export MDL with Merged Meshes...", self.export_merged_mdl)
         file_menu.addAction(self.export_obj_action)
         file_menu.addAction(self.export_fbx_action)
         file_menu.addAction(self.export_selected_fbx_action)
@@ -520,6 +521,8 @@ class WindowChromeMixin:
             self.refresh_action,
         ):
             self._add_menu_action(view_menu, action)
+        view_menu.addSeparator()
+        view_menu.addAction("Viewport Look...", self.open_look_panel)
 
         # Tools: merges the old Tools + Create menus, plus the Retarget, MDLOps
         # and module-authoring entries that were previously separate top-level
@@ -794,6 +797,7 @@ class WindowChromeMixin:
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         layout.addLayout(title_box)
+        self._add_header_scene(layout)
         layout.addStretch(1)
 
         meta_box = QtWidgets.QVBoxLayout()
@@ -810,6 +814,7 @@ class WindowChromeMixin:
             label.setStyleSheet(label.styleSheet() + "background:transparent;")
             meta_box.addWidget(label)
         layout.addLayout(meta_box)
+        self._add_header_tools(layout)
         self._apply_matrix_bar_config(header)
         return header
 
@@ -1047,6 +1052,10 @@ class WindowChromeMixin:
         band = getattr(self, "viewport_toolbar_band", None)
         if toolbar is None or band is None:
             return
+        for owner in (band, toolbar.parentWidget()):
+            owner.layout().setContentsMargins(0, 0, 0, 0)  # The layout applier pads every row, which clips this one.
+        for combo in toolbar.findChildren(QtWidgets.QComboBox, "AxisModeComboBox"):
+            combo.parentWidget().layout().setContentsMargins(0, 0, 0, 0)
         height = self._height_for_wrapping_widget(toolbar, max(28, toolbar.sizeHint().height()))
         toolbar.setMinimumHeight(height)
         toolbar.setMaximumHeight(height)

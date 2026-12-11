@@ -1,5 +1,20 @@
 # Changes
 
+## 2026-12-11 - Workspace tabs, dark theme and mod-finishing tools
+
+- Owner: CrispyW0nton.
+- The main window opens in the new Ghost Night theme with workspace tabs (Scene, Sequences, Quests, Rules, Resources,
+  Saves, Mods, Build, Journal, Hotkeys, Guide), Quick Jump on Ctrl+K, and the Scene, Properties and Content Browser
+  panels open. The existing studios keep their windows; their buttons moved to the tab bar and the More studios menu.
+- New pages live in `src/gui/modkit/`, with Qt-free logic in `src/core/modkit/`. Games and saves are only written on an
+  explicit click, after a backup.
+- Map Studio gained a World building panel (prefabs, stamping, splines, grass, bookmarks, module cloning). View gained
+  Viewport Look, and File gained Export MDL with Merged Meshes.
+- The resource index no longer stats every loose file, so the KOTOR II list loads in 8.5 seconds (it was 36).
+- Verified by opening every workspace and Map Studio offscreen on real KOTOR II data. Not verified: anything inside the
+  running games, KOTOR I resources, applying a mod profile to an install, and the quest simulator's reachability after
+  a global changes.
+
 ## 2026-12-10 - Keep explicit installation lookups isolated by path
 
 - BetterArmor reported that a shared KOTOR II engine format let the KotorMCP cache return the main campaign's installation for a K1 campaign lookup.

@@ -879,6 +879,7 @@ class SceneWorkflowMixin:
             self.model_pill.setText(f"// {active_name}{dirty}")
             status = "Empty Scene" if objects == 0 else f"Objects: {objects} | Selected: {selected}"
             self.model_pill.setToolTip(f"{status} | Models: {models} | Scene: {scene.display_name}")
+        self._sync_header_scene(scene)
         try:
             self.statusBar().showMessage("Empty Scene" if objects == 0 else f"Objects: {objects} | Selected: {selected} | Models: {models}")
         except Exception:

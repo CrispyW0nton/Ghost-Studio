@@ -13,6 +13,7 @@ PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_BENCHMARK RCDATA "Python/src/adapters
 PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_BLOOM RCDATA "Python/src/adapters/rendering/moderngl_bloom.py"
 PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_CLI RCDATA "Python/src/adapters/rendering/moderngl_cli.py"
 PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_LEGACY_BRIDGE RCDATA "Python/src/adapters/rendering/moderngl_legacy_bridge.py"
+PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_LOOK RCDATA "Python/src/adapters/rendering/moderngl_look.py"
 PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_PARTICLES RCDATA "Python/src/adapters/rendering/moderngl_particles.py"
 PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_RENDERER RCDATA "Python/src/adapters/rendering/moderngl_renderer.py"
 PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_RENDERER_IMPL RCDATA "Python/src/adapters/rendering/moderngl_renderer_impl.py"

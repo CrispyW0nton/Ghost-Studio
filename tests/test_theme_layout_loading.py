@@ -48,6 +48,7 @@ def test_packaged_themes_load_and_validate() -> None:
         "default_dark",
         "default_light",
         "default_classic",
+        "ghost_night",
     } == set(themes)
     assert themes["default"].name == "Default"
     assert themes["default"].is_native()
