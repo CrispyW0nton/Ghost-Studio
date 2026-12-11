@@ -13,12 +13,18 @@ simulating the NWScript stack over Bioware-shaped bytecode:
 * ``STORE_STATE`` action closures (``DelayCommand`` / ``AssignCommand``
   arguments);
 * ``if`` / ``else``, ``while`` and short-circuit ``&&`` / ``||``;
-* ``return`` with or without a value.
+* ``switch`` on an int (case tests ``CPTOPSP -4; CONSTI; EQUALII; JNZ``, then a
+  ``JMP`` to ``default`` or the end; ``break`` jumps to the selector's pop);
+* global variables (an entry function that declares them, then ``SAVEBP; JSR
+  main; RESTOREBP``; functions read and write them with ``CPTOPBP`` /
+  ``CPDOWNBP`` / ``INCxBP`` / ``DECxBP``);
+* ``return`` with or without a value, including Bioware's unreachable pop of the
+  returned value after the exit jump.
 
-Anything else (globals, structs, ``switch``, ``break`` / ``continue``) raises
-:class:`NcsDecompileUnsupported`; callers fall back to another decompiler. The
-recovered source is only a reconstruction: callers must recompile it and
-compare bytes before treating it as exact.
+Anything else (structs, ``break`` / ``continue`` in loops, case-local
+variables) raises :class:`NcsDecompileUnsupported`; callers fall back to another
+decompiler. The recovered source is only a reconstruction: callers must
+recompile it and compare bytes before treating it as exact.
 """
 from __future__ import annotations
 
@@ -111,7 +117,7 @@ def _float_text(value: float) -> str:
 
 @dataclass(eq=False)
 class _Entry:
-    kind: str  # var | temp | action | ret
+    kind: str  # var | temp | action | ret | switch (a live switch selector)
     type: str
     text: str
     size: int
@@ -160,6 +166,13 @@ class GhostNcsDecompiler:
         self.cur: _Func | None = None
         self._base_len = 0
         self._names = 0
+        self._stem = "Local"
+        self._switch_ends: list[int] = []
+        self.globals: list[_Entry] = []
+        self.global_lines: list[str] = []
+        self.jump_targets = {
+            self._index[id(row.jump)] for row in self.ins if getattr(row, "jump", None) is not None and id(row.jump) in self._index
+        }
 
     # -- helpers -----------------------------------------------------------------
     def args(self, i: int) -> list[Any]:
@@ -180,6 +193,11 @@ class GhostNcsDecompiler:
     def _type(datatype: Any) -> str:
         return str(getattr(datatype, "value", datatype)).lower()
 
+    @staticmethod
+    def _signed(value: Any) -> int:
+        number = int(value) & 0xFFFFFFFF
+        return number - (1 << 32) if number >= 1 << 31 else number
+
     def _new_name(self, type_name: str, stem: str = "Local") -> str:
         self._names += 1
         return f"{_PREFIX.get(type_name, 'x')}{stem}{self._names}"
@@ -191,8 +209,10 @@ class GhostNcsDecompiler:
             return 4
         if op == "CPTOPSP":
             return int(args[1])
-        if op in ("CPDOWNSP", "NOP", "INCxSP", "DECxSP") or op in _UNARY:
+        if op in ("CPDOWNSP", "CPDOWNBP", "NOP", "INCxSP", "DECxSP", "INCxBP", "DECxBP") or op in _UNARY:
             return 0
+        if op == "CPTOPBP":
+            return int(args[1])
         if op == "MOVSP":
             return int(args[0])
         if op == "ACTION":
@@ -214,6 +234,21 @@ class GhostNcsDecompiler:
         if op in _BINARY or _compare_op(op):
             return -4
         raise NcsDecompileUnsupported(f"opcode {op} at {i}")
+
+    def _dead_or_test(self, i: int) -> bool:
+        """The second JZ of retail "||" (CPTOPSP; JZ right; CPTOPSP; JZ operator): only reached with a
+        non-zero left value, so its jump is never taken (taking it would skip the right operand's push)."""
+        return (
+            i >= 3
+            and self.ops[i] == "JZ"
+            and self.ops[i - 1] == "CPTOPSP"
+            and self.args(i - 1)[:2] == [-4, 4]
+            and self.ops[i - 2] == "JZ"
+            and self.target(i - 2) == i + 1
+            and self.ops[i - 3] == "CPTOPSP"
+            and self.args(i - 3)[:2] == [-4, 4]
+            and self.ops[self.target(i)] == "LOGORII"
+        )
 
     def _analyze(self, func: _Func) -> None:
         if func.analyzed:
@@ -244,6 +279,8 @@ class GhostNcsDecompiler:
                 follow = [(self.target(i), d)]
             elif op in ("JZ", "JNZ"):
                 follow = [(self.target(i), d - 4), (i + 1, d - 4)]
+                if self._dead_or_test(i):
+                    follow = [(i + 1, d - 4)]
             else:
                 if op == "CPDOWNSP":
                     lowest_write = min(lowest_write, d + int(self.args(i)[0]))
@@ -272,7 +309,7 @@ class GhostNcsDecompiler:
         elif len(ops) >= 3 and ops[:3] == ["RSADDI", "JSR", "RETN"]:
             stub, main_ret = 3, "int"
         else:
-            raise NcsDecompileUnsupported("entry stub with globals or an unknown shape")
+            raise NcsDecompileUnsupported("entry stub of an unknown shape")
         starts = sorted({self.target(i) for i, op in enumerate(ops) if op == "JSR"})
         if not starts or starts[0] != stub:
             raise NcsDecompileUnsupported("code between the entry stub and the first function")
@@ -280,24 +317,34 @@ class GhostNcsDecompiler:
         for number, start in enumerate(starts):
             end = starts[number + 1] if number + 1 < len(starts) else len(ops)
             self.func_at[start] = _Func(start, end, "")
+        for i, op in enumerate(ops):
+            if op == "JMP" and self.target(i) <= i:
+                self.loop_heads[self.target(i)] = max(i, self.loop_heads.get(self.target(i), -1))
+        globals_start = -1
+        entry = self.func_at[main_start]
+        save = next((k for k in range(entry.start, entry.end) if ops[k] == "SAVEBP"), None)
+        if save is not None:
+            # Retail globals: the stub calls a function that declares them, then SAVEBP; JSR main; RESTOREBP.
+            globals_start = main_start
+            entry.name = "#globals"
+            main_start = self._globals(entry, save, main_ret)
         subs = 0
         for start in starts:
             func = self.func_at[start]
+            if start == globals_start:
+                continue
             if start == main_start:
                 func.name = "main" if main_ret == "void" else "StartingConditional"
                 func.param_types, func.ret_type = [], main_ret
             else:
                 subs += 1
                 func.name = f"sub{subs}"
-        for i, op in enumerate(ops):
-            if op == "JMP" and self.target(i) <= i:
-                self.loop_heads[self.target(i)] = max(i, self.loop_heads.get(self.target(i), -1))
         main = self.func_at[main_start]
         self._analyze(main)
         if main.params or main.ret != (4 if main_ret == "int" else 0):
             raise NcsDecompileUnsupported("entry function frame does not match its stub")
         queue = [main]
-        done: set[int] = set()
+        done: set[int] = {globals_start}
         while queue:
             func = queue.pop(0)
             if func.start in done:
@@ -307,9 +354,13 @@ class GhostNcsDecompiler:
         missing = [func.name for func in self.func_at.values() if func.start not in done]
         if missing:
             raise NcsDecompileUnsupported("unreached subroutines: " + ", ".join(missing))
-        ordered = [self.func_at[start] for start in starts]
-        lines: list[str] = [self._signature(func) + ";" for func in ordered if func.start != main_start]
+        ordered = [self.func_at[start] for start in starts if start != globals_start]
+        lines: list[str] = list(self.global_lines)
         if lines:
+            lines.append("")
+        prototypes = [self._signature(func) + ";" for func in ordered if func.start != main_start]
+        lines.extend(prototypes)
+        if prototypes:
             lines.append("")
         for func in ordered:
             lines.append(self._signature(func) + " {")
@@ -317,6 +368,55 @@ class GhostNcsDecompiler:
             lines.append("}")
             lines.append("")
         return "\n".join(lines).rstrip() + "\n"
+
+    def _globals(self, func: _Func, save: int, main_ret: str) -> int:
+        """Read the global declarations before SAVEBP; return where main starts."""
+        ops = self.ops
+        stack: list[_Entry] = []
+        out: list[Any] = []
+        self.cur, self._base_len, self._names, self._stem = func, 0, 0, "Global"
+        self._called = []
+        try:
+            self._run(func.start, save, stack, out, 0)
+        finally:
+            self._stem = "Local"
+        if self._called or any(entry.kind != "var" for entry in stack):
+            raise NcsDecompileUnsupported("global initialisers call subroutines or leave values")
+        k = save + 1
+        if main_ret == "int":
+            if ops[k] != "RSADDI":
+                raise NcsDecompileUnsupported("globals entry without a return slot")
+            k += 1
+        if ops[k] != "JSR":
+            raise NcsDecompileUnsupported("globals entry does not call main")
+        main_start = self.target(k)
+        k += 1
+        if main_ret == "int":
+            if ops[k] != "CPDOWNSP" or ops[k + 1] != "MOVSP" or self.args(k + 1) != [-4]:
+                raise NcsDecompileUnsupported("globals entry does not pass main's result")
+            k += 2
+        size = sum(entry.size for entry in stack)
+        if ops[k] != "RESTOREBP":
+            raise NcsDecompileUnsupported("globals entry without RESTOREBP")
+        k += 1
+        if size:
+            if ops[k] != "MOVSP" or self.args(k) != [-size]:
+                raise NcsDecompileUnsupported("globals entry does not pop its globals")
+            k += 1
+        if ops[k] != "RETN" or k != func.exit:
+            raise NcsDecompileUnsupported("globals entry has extra code")
+        self.globals = stack
+        self.global_lines = self._render(out)
+        return main_start
+
+    def _global(self, offset: int, size: int) -> _Entry:
+        address = sum(entry.size for entry in self.globals) + self._signed(offset)
+        start = 0
+        for entry in self.globals:
+            if start == address and entry.size == size:
+                return entry
+            start += entry.size
+        raise NcsDecompileUnsupported(f"global access {offset}/{size} does not match a global")
 
     def _signature(self, func: _Func) -> str:
         params = ", ".join(f"{t} {self._param_name(t, k)}" for k, t in enumerate(func.param_types or []))
@@ -358,7 +458,7 @@ class GhostNcsDecompiler:
     # -- statements ----------------------------------------------------------------
     @staticmethod
     def _require_clean(stack: list[_Entry]) -> None:
-        if any(entry.kind not in ("var", "ret") for entry in stack):
+        if any(entry.kind not in ("var", "ret", "switch") for entry in stack):
             raise NcsDecompileUnsupported("statement while values are pending on the stack")
 
     def _stmt(self, out: list[Any], indent: int, stack: list[_Entry], text: str) -> None:
@@ -448,13 +548,16 @@ class GhostNcsDecompiler:
                 continue
             op, args = self.ops[i], self.args(i)
             if op in _RSADD:
-                var = _Entry("var", _RSADD[op], self._new_name(_RSADD[op]), 4)
+                var = _Entry("var", _RSADD[op], self._new_name(_RSADD[op], self._stem), 4)
                 self._require_clean(stack)
                 stack.append(var)
                 out.append(_Decl(var, indent))
             elif op.startswith("CONST"):
                 stack.append(self._literal(i))
             elif op == "CPTOPSP":
+                if self._is_switch(i, stack):
+                    i = self._switch(i, hi, stack, out, indent)
+                    continue
                 if self._is_short_circuit(i, stack):
                     i = self._short_circuit(i, stack)
                     continue
@@ -466,6 +569,29 @@ class GhostNcsDecompiler:
             elif op == "CPDOWNSP":
                 i = self._assign(i, hi, stack, out, indent)
                 continue
+            elif op == "CPTOPBP":
+                entry = self._global(int(args[0]), int(args[1]))
+                stack.append(_Entry("temp", entry.type, entry.text, entry.size))
+            elif op == "CPDOWNBP":
+                size = int(args[1])
+                value = stack[-1] if stack else None
+                if value is None or value.kind != "temp" or value.size != size:
+                    raise NcsDecompileUnsupported(f"global assignment of a non-value at {i}")
+                target = self._global(int(args[0]), size)
+                if self.ops[i + 1] != "MOVSP" or self.args(i + 1) != [-size]:
+                    raise NcsDecompileUnsupported(f"global assignment shape at {i}")
+                stack.pop()
+                self._stmt(out, indent, stack, f"{target.text} = {value.text};")
+                i += 2
+                continue
+            elif op in ("INCxBP", "DECxBP"):
+                target = self._global(int(args[0]), 4)
+                suffix = "++" if op == "INCxBP" else "--"
+                top = stack[-1] if stack else None
+                if top is not None and top.kind == "temp" and top.text == target.text and self.ops[i - 1] == "CPTOPBP":
+                    top.text, top.prec = top.text + suffix, 15
+                else:
+                    self._stmt(out, indent, stack, f"{target.text}{suffix};")
             elif op == "MOVSP":
                 i = self._movsp(i, hi, stack, out, indent)
                 continue
@@ -479,6 +605,8 @@ class GhostNcsDecompiler:
             elif op == "JZ":
                 i = self._if(i, hi, stack, out, indent)
                 continue
+            elif op == "JMP" and self._switch_ends and self.target(i) == self._switch_ends[-1]:
+                self._stmt(out, indent, stack, "break;")
             elif op in ("RETN", "JMP"):
                 if self._closure_depth or (op == "JMP" and self.target(i) != self.cur.exit) or self.cur.ret:
                     raise NcsDecompileUnsupported(f"unstructured {op} at {i}")
@@ -526,7 +654,13 @@ class GhostNcsDecompiler:
                 raise NcsDecompileUnsupported(f"return value without an exit at {i}")
             stack.pop()
             self._stmt(out, indent, stack, f"return {value.text};")
-            return j if j >= hi else j + 1
+            if j >= hi:
+                return j
+            k = j + 1
+            # Bioware's compiler pops the returned value again after the exit jump (unreachable).
+            if k < hi and self.ops[k] == "MOVSP" and self.args(k) == [-size] and k not in self.jump_targets:
+                k += 1
+            return k
         if target.kind != "var" or self.ops[i + 1] != "MOVSP" or self.args(i + 1) != [-size]:
             raise NcsDecompileUnsupported(f"assignment shape at {i}")
         stack.pop()
@@ -548,7 +682,7 @@ class GhostNcsDecompiler:
             stack[:] = probe
             self._stmt(out, indent, stack, popped[0].text + ";")
             return i + 1
-        if not all(entry.kind == "var" for entry in popped):
+        if not all(entry.kind in ("var", "switch") for entry in popped):
             raise NcsDecompileUnsupported(f"mixed stack cleanup at {i}")
         j = i + 1
         if not self._closure_depth and j < hi and (
@@ -627,7 +761,7 @@ class GhostNcsDecompiler:
             raise NcsDecompileUnsupported(f"action closure at {i} does not end in RETN")
         probe = list(stack)
         saved = list(reversed(self._pop_bytes(probe, saved_sp)))
-        if any(entry.kind not in ("var", "ret") for entry in saved):
+        if any(entry.kind not in ("var", "ret", "switch") for entry in saved):
             raise NcsDecompileUnsupported("action closure saves pending values")
         body: list[Any] = []
         self._closure_depth += 1
@@ -640,26 +774,110 @@ class GhostNcsDecompiler:
         stack.append(_Entry("action", "action", body[0][1][:-1], 0))
         return end
 
-    def _is_short_circuit(self, i: int, stack: list[_Entry]) -> bool:
+    def _case_tests(self, i: int) -> tuple[list[tuple[str, int]], int]:
+        """Case tests from ``i``: ``CPTOPSP -4 4; CONSTI n [NEGI]; EQUALII; JNZ body``, in source order."""
+        cases: list[tuple[str, int]] = []
+        while i + 3 < len(self.ops) and self.ops[i] == "CPTOPSP" and self.args(i)[:2] == [-4, 4] and self.ops[i + 1] == "CONSTI":
+            k = i + 2
+            text = self._literal(i + 1).text
+            if self.ops[k] == "NEGI":
+                text, k = "-" + text, k + 1
+            if self.ops[k] != "EQUALII" or self.ops[k + 1] != "JNZ":
+                break
+            cases.append((text, self.target(k + 1)))
+            i = k + 2
+        return cases, i
+
+    def _is_switch(self, i: int, stack: list[_Entry]) -> bool:
+        if not stack or stack[-1].kind != "temp" or stack[-1].type != "int":
+            return False
+        cases, k = self._case_tests(i)
+        return bool(cases) and k < len(self.ops) and self.ops[k] == "JMP"
+
+    def _switch(self, i: int, hi: int, stack: list[_Entry], out: list[Any], indent: int) -> int:
+        selector = stack.pop()
+        self._require_clean(stack)
+        cases, k = self._case_tests(i)
+        first, jump = k + 1, self.target(k)
+        labels = sorted({target for _, target in cases})
+
+        def selector_pop(position: int) -> bool:
+            return position < hi and self.ops[position] == "MOVSP" and self.args(position) == [-4]
+
+        if selector_pop(jump) and jump >= labels[-1]:
+            end, default = jump, None
+        else:
+            default = jump
+            last = max(labels[-1], jump)
+            ends = sorted(
+                self.target(p)
+                for p in range(first, hi)
+                if self.ops[p] == "JMP" and self.target(p) > last and selector_pop(self.target(p))
+            )
+            if not ends:
+                raise NcsDecompileUnsupported(f"switch at {i} has no end")
+            end = ends[0]
+        starts = sorted(set(labels) | ({default} if default is not None else set()))
+        if starts[0] != first or starts[-1] > end:
+            raise NcsDecompileUnsupported(f"switch at {i} has bodies outside its range")
+        order = [text for start in starts for text, target in cases if target == start]
+        if order != [text for text, _ in cases]:
+            raise NcsDecompileUnsupported(f"switch at {i} tests cases out of body order")
+        selector_slot = _Entry("switch", "int", "<switch>", 4)
+        stack.append(selector_slot)
+        out.append((indent, f"switch ({selector.text}) {{"))
+        self._switch_ends.append(end)
+        try:
+            for number, start in enumerate(starts):
+                stop = starts[number + 1] if number + 1 < len(starts) else end
+                for text, target in cases:
+                    if target == start:
+                        out.append((indent + 1, f"case {text}:"))
+                if start == default:
+                    out.append((indent + 1, "default:"))
+                self._block(start, stop, stack, out, indent + 2)
+        finally:
+            self._switch_ends.pop()
+        out.append((indent, "}"))
+        stack.pop()
+        return end + 1
+
+    def _short_circuit_shape(self, i: int, stack: list[_Entry]) -> tuple[int, int] | None:
+        """(index of LOGANDII / LOGORII, first instruction of the right operand) for a short-circuit at ``i``."""
         if self.args(i)[:2] != [-4, 4] or not stack or stack[-1].kind != "temp":
-            return False
+            return None
         if i + 1 >= len(self.ops) or self.ops[i + 1] not in ("JZ", "JNZ"):
-            return False
+            return None
         end = self.target(i + 1)
+        if (
+            self.ops[i + 1] == "JZ"
+            and end == i + 4
+            and self.ops[i + 2] == "CPTOPSP"
+            and self.args(i + 2)[:2] == [-4, 4]
+            and self.ops[i + 3] == "JZ"
+        ):
+            operator = self.target(i + 3)
+            if operator > i + 4 and self.ops[operator] == "LOGORII":
+                return operator, i + 4  # retail "||": CPTOPSP; JZ right; CPTOPSP; JZ operator
         expected = "LOGANDII" if self.ops[i + 1] == "JZ" else "LOGORII"
-        return end > i + 2 and self.ops[end - 1] == expected
+        if end > i + 2 and self.ops[end - 1] == expected:
+            return end - 1, i + 2
+        return None
+
+    def _is_short_circuit(self, i: int, stack: list[_Entry]) -> bool:
+        return self._short_circuit_shape(i, stack) is not None
 
     def _short_circuit(self, i: int, stack: list[_Entry]) -> int:
-        end = self.target(i + 1)
+        operator, right_start = self._short_circuit_shape(i, stack)
         probe = list(stack)
         side: list[Any] = []
-        self._run(i + 2, end - 1, probe, side, 0)
+        self._run(right_start, operator, probe, side, 0)
         if side or len(probe) != len(stack) + 1 or probe[-1].kind != "temp":
             raise NcsDecompileUnsupported(f"short-circuit operand at {i}")
-        symbol, prec, _ = _BINARY[self.ops[end - 1]]
+        symbol, prec, _ = _BINARY[self.ops[operator]]
         left, right = stack[-1], probe[-1]
         stack[-1] = _Entry("temp", "int", f"{self._wrap(left, prec)} {symbol} {self._wrap(right, prec, right=True)}", 4, prec)
-        return end
+        return operator + 1
 
     def _block(self, lo: int, hi: int, stack: list[_Entry], out: list[Any], indent: int) -> None:
         inner = list(stack)
