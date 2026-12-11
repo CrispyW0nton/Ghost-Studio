@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Automation",
-    "file_count": 53,
+    "file_count": 55,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -147,7 +147,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_INIT",
             "source_path": "src/kotormcp/tools/__init__.py",
             "packaged_path": "Python/src/kotormcp/tools/__init__.py",
-            "sha256": "12c615405a0a8b652449ef05261b3e864c68e90183bccd788b337b09477a9415"
+            "sha256": "62288b21201ff6f1f932c9ba07deb6038d0d1bf7031fcf4d8a3ffa67c290c71e"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_ARCHIVES",
@@ -258,6 +258,12 @@
             "sha256": "6dd6c3a7f719ec16ba8c0eb78ab75c40e8728e184a91e974af4fbf1c6383e942"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_MDL_LAYOUT",
+            "source_path": "src/kotormcp/tools/mdl_layout.py",
+            "packaged_path": "Python/src/kotormcp/tools/mdl_layout.py",
+            "sha256": "52829d541c14355eed69d3b8f4aaad5e21eb34ef7087cd1fc12a35013d7c0b5c"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_MODULES",
             "source_path": "src/kotormcp/tools/modules.py",
             "packaged_path": "Python/src/kotormcp/tools/modules.py",
@@ -274,6 +280,12 @@
             "source_path": "src/kotormcp/tools/refs.py",
             "packaged_path": "Python/src/kotormcp/tools/refs.py",
             "sha256": "b26e8cc8d94f92868c5a89a39613a6ddc61dd5a85ef7d9e0104b154ed1d80777"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_RELEASE",
+            "source_path": "src/kotormcp/tools/release.py",
+            "packaged_path": "Python/src/kotormcp/tools/release.py",
+            "sha256": "5b8be54f91b4867483ee775f66ec33ff8c005f720591c4c2039f85b1f90c8950"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_RESOURCE",

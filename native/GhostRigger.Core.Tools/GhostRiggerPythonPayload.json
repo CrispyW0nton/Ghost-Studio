@@ -621,7 +621,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_TSLPATCHER_PACKAGE",
             "source_path": "src/core/modkit/tslpatcher_package.py",
             "packaged_path": "Python/src/core/modkit/tslpatcher_package.py",
-            "sha256": "34ec8dbcd44f9df5c1e0f1e60e14734297ae0695a957c8bfe4679358886081a0"
+            "sha256": "a26f161806abd910bfd14a1c874768e0b8497e8c646c5ff98a0d1f31fb7c364b"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_UV_DOCUMENT",
