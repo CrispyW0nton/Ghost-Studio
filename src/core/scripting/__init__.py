@@ -1,5 +1,9 @@
 """Headless contracts and workflows for GhostStudio narrative authoring."""
 
+from .pykotor_read_fix import ensure_pykotor_read_fix
+
+ensure_pykotor_read_fix()
+
 from .studio import (
     DialogueDocument,
     NarrativeBuildResult,
