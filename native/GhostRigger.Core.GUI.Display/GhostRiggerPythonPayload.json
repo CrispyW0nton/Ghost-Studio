@@ -663,13 +663,13 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_BUILD_PAGE",
             "source_path": "src/gui/modkit/build_page.py",
             "packaged_path": "Python/src/gui/modkit/build_page.py",
-            "sha256": "f1a0766bef0538df92626e670866c01256780b220f96c356eca53334cee290e6"
+            "sha256": "a2c0be0b06f670e6d63f631a086de9f9f48ebe00796ffc2071e99672c4fe730b"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_CONTEXT",
             "source_path": "src/gui/modkit/context.py",
             "packaged_path": "Python/src/gui/modkit/context.py",
-            "sha256": "02e2ae549d51d3a201deeaeeed7860774902855394be78c4c6ea48b0e1725ccb"
+            "sha256": "39c5eb7512dd336139b85dc1707b79d89b89f8833a55f9c16f957d6c76c9d428"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_GRAPH_CANVAS",
@@ -705,13 +705,13 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_MODS_PAGE",
             "source_path": "src/gui/modkit/mods_page.py",
             "packaged_path": "Python/src/gui/modkit/mods_page.py",
-            "sha256": "31b018ebacf500ae20c647ea1cf37728c7e6e356b3d51dd5e50f1e7ebb022bb3"
+            "sha256": "04e99115b2dfad01db705907608b459fa5637717961c6935b4e4cc46e60eedcb"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_QUESTS_PAGE",
             "source_path": "src/gui/modkit/quests_page.py",
             "packaged_path": "Python/src/gui/modkit/quests_page.py",
-            "sha256": "6d4e5ee8464d61e7ac314da3f5da7e6b5e6b23619ee2bb092687b158d68e738a"
+            "sha256": "2a5b04f380200ce57f4fd1ec29acd6a49eb69c66abba1da85c4fc0da8aada55c"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_QUICK_JUMP",
@@ -735,7 +735,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_RULES_PAGE",
             "source_path": "src/gui/modkit/rules_page.py",
             "packaged_path": "Python/src/gui/modkit/rules_page.py",
-            "sha256": "7672d9f0e9ffac6560cb195253d178dbecce2e14da8c17276ab979f200d33d30"
+            "sha256": "8e7b2b81e5d1c20856e25e4de5f90837a39ba8b0a16cdf7ac1c58f7bd874b969"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_SAVES_PAGE",
@@ -771,7 +771,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_WORLD_PANEL",
             "source_path": "src/gui/modkit/world_panel.py",
             "packaged_path": "Python/src/gui/modkit/world_panel.py",
-            "sha256": "1a8168fbdff5c2bd3682456e00a43011d9d467eade9046b2d035501ae8551a3e"
+            "sha256": "053983763d96a75bb46b23f1770a6d6dd1790eb06a15fb111c1f64cb32e8e72e"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_PANELS_INIT",
