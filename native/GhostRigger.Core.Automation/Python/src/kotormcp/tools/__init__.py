@@ -68,6 +68,7 @@ Architecture note (Constantine, "Structured Design"):
                       ghostrigger_export_unity_fbx
   ModelPipeline  (3): inspect_mdl, inspect_mdl_ghostrigger,
                       compare_model_pipelines
+  ModelLayout    (1): kotor_check_mdl_mdx_layout (raw MDL/MDX header + MDX range check)
   Legacy surface (52): 51 safe GhostScripter compatibility names plus one
                        machine-readable compatibility report.  Eight broad
                        mutation names remain inventoried behind owned,
@@ -85,7 +86,7 @@ from kotormcp.tools import (
     modules, game_test, kotor_input, kotor_live_log, kotor_dinput_hook,
     gffdata, decompile, resource, quest,
     refs, walkmesh, archives, retargeting, ghostrigger_tools,
-    legacy_ghostscripter, creature_port,
+    legacy_ghostscripter, creature_port, mdl_layout,
 )
 
 
@@ -152,6 +153,7 @@ def _native_tools() -> List[Dict[str, Any]]:
         + debug_materials.get_tools()     # 13 debug materials/textures/assembly
         + retargeting.get_tools()         # 4  retargeting introspection/mapping/export
         + creature_port.get_tools()       # 3  posed renders, creature nodes, creature export
+        + mdl_layout.get_tools()          # 1  raw MDL/MDX layout check of written files
         + _model_pipeline_tools()         # 3  AGENTS.md backend validation aliases
     )
 
@@ -229,6 +231,8 @@ async def handle_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         return await creature_port.handle_insert_creature_nodes(arguments)
     if name == "ghostrigger_export_creature_mdl":
         return await creature_port.handle_export_creature_mdl(arguments)
+    if name == "kotor_check_mdl_mdx_layout":
+        return json_content(mdl_layout.check_paths(list(arguments["paths"])), max_chars=MODEL_PIPELINE_RESPONSE_CHARS)
     if name == "inspect_mdl":
         return json_content(
             ghostrigger_tools.inspect_mdl(arguments["game"], arguments["resref"]),
