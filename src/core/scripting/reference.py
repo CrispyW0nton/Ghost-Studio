@@ -7,6 +7,7 @@ NWScript is marked exact only when recompiling it produces the original bytes.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -195,7 +196,21 @@ class NWScriptReferenceService:
         return tuple(sorted({row.category for row in cls.functions(game)}))
 
 
-def _instruction_disassembly(ncs: object) -> str:
+def _action_names(ncs: object, game: str) -> list[str]:
+    """Engine routine names of every ACTION instruction, in order ("" for an unknown routine id)."""
+    rows = NWScriptReferenceService.functions(game)
+    names: list[str] = []
+    for instruction in tuple(getattr(ncs, "instructions", ()) or ()):
+        if str(getattr(getattr(instruction, "ins_type", None), "name", "")) != "ACTION":
+            continue
+        args = tuple(getattr(instruction, "args", ()) or ())
+        routine = int(args[0]) if args else -1
+        names.append(rows[routine].name if 0 <= routine < len(rows) else "")
+    return names
+
+
+def _instruction_disassembly(ncs: object, game: str = "K2") -> str:
+    rows = NWScriptReferenceService.functions(game)
     instructions = tuple(getattr(ncs, "instructions", ()) or ())
     indices = {id(row): index for index, row in enumerate(instructions)}
     lines: list[str] = []
@@ -204,6 +219,8 @@ def _instruction_disassembly(ncs: object) -> str:
         args = tuple(getattr(instruction, "args", ()) or ())
         jump = getattr(instruction, "jump", None)
         operand = f" -> {indices.get(id(jump), -1)}" if jump is not None else (f" {list(args)!r}" if args else "")
+        if opcode == "ACTION" and args and 0 <= int(args[0]) < len(rows):
+            operand += f"  ; {rows[int(args[0])].name}"  # engine routine name for the game's own table
         lines.append(f"{index:05d}  {opcode:<10}{operand}")
     return "\n".join(lines) + ("\n" if lines else "")
 
@@ -239,6 +256,12 @@ def inspect_ncs(
     except NcsDecompileUnsupported as exc:
         ghost_note = f"GhostStudio decompiler fell back to PyKotor ({exc}). "
         source = str(NCSDecompiler(ncs, pykotor_game).decompile() or "")
+        called = [name for name in _action_names(ncs, target) if name]
+        if called and not any(re.search(rf"\b{re.escape(name)}\s*\(", source) for name in called):
+            # PyKotor follows only the entry block: an empty main() is not a recovery.
+            shown = ", ".join(sorted(set(called))[:8])
+            ghost_note += f"PyKotor's output dropped the script body ({len(called)} engine calls: {shown}); read the disassembly. "
+            source = ""
     exact = False
     error = ""
     if source.strip() and not verify_recompile:
@@ -270,7 +293,7 @@ def inspect_ncs(
         str(resref or "script").strip().lower(),
         len(payload),
         len(tuple(getattr(ncs, "instructions", ()) or ())),
-        _instruction_disassembly(ncs),
+        _instruction_disassembly(ncs, target),
         source,
         exact,
         error,
