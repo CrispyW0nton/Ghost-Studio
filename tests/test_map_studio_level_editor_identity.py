@@ -3478,12 +3478,11 @@ def test_t2904_map_studio_viewport_can_fill_window_and_restore_panels() -> None:
         window.focus_viewport_action.setChecked(False)
         app.processEvents()
 
-        assert not window.left_authoring_rail.isHidden()
+        # The left rail's contents live in the inspector, so it stays hidden.
+        assert window.left_authoring_rail.isHidden()
         assert not window.right_inspector_rail.isHidden()
         restored_sizes = window.main_splitter.sizes()
-        assert restored_sizes[0] > 0
         assert restored_sizes[2] > 0
-        assert abs(restored_sizes[0] - normal_sizes[0]) <= 2
         assert abs(restored_sizes[2] - normal_sizes[2]) <= 2
     finally:
         window.controller.project.dirty = False

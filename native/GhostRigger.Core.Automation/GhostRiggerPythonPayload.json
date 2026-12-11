@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Automation",
-    "file_count": 52,
+    "file_count": 53,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -147,7 +147,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_INIT",
             "source_path": "src/kotormcp/tools/__init__.py",
             "packaged_path": "Python/src/kotormcp/tools/__init__.py",
-            "sha256": "d0fbac9bcc54414cd19c444e75f7225885d6158a1307ace291e7e74fc374c360"
+            "sha256": "12c615405a0a8b652449ef05261b3e864c68e90183bccd788b337b09477a9415"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_ARCHIVES",
@@ -250,6 +250,12 @@
             "source_path": "src/kotormcp/tools/level_export.py",
             "packaged_path": "Python/src/kotormcp/tools/level_export.py",
             "sha256": "9715412a9aca7416a8760e8935fbf2a413c2f3ef51fe6f442de8af6be25839a5"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_MAP_STUDIO",
+            "source_path": "src/kotormcp/tools/map_studio.py",
+            "packaged_path": "Python/src/kotormcp/tools/map_studio.py",
+            "sha256": "6dd6c3a7f719ec16ba8c0eb78ab75c40e8728e184a91e974af4fbf1c6383e942"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_MODULES",

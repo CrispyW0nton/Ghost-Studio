@@ -735,6 +735,11 @@ class QtGhostRiggerMainWindow(
             else:
                 self._log(f"IPC window capture failed: {target}", "warning")
 
+        def map_studio(payload: object = None) -> dict:
+            from src.core.modules.map_agent import live
+
+            return live(self._open_module_editor_window(activate=False), payload if isinstance(payload, dict) else {})
+
         def map_studio_visual_proof(payload: object = None) -> dict:
             data = payload if isinstance(payload, dict) else {}
             return self._map_studio_visual_proof_from_ipc(data)
@@ -854,6 +859,7 @@ class QtGhostRiggerMainWindow(
             "select_helper": select_helper,
             "capture_viewport": capture_viewport,
             "capture_window": capture_window,
+            "map_studio": map_studio,
             "map_studio_visual_proof": map_studio_visual_proof,
             "map_studio_pie_visual_proof": map_studio_pie_visual_proof,
             "get_spatial_health": self._ipc_spatial_health,

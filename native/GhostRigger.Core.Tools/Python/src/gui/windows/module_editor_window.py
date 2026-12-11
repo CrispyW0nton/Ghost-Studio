@@ -1698,7 +1698,9 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         workflow_label.setBuddy(self.workflow_selector)
         workflow_selector_row.addWidget(workflow_label)
         workflow_selector_row.addWidget(self.workflow_selector, 1)
-        workflow_host_layout.addLayout(workflow_selector_row)
+        self.workflow_selector_row = QtWidgets.QWidget()
+        self.workflow_selector_row.setLayout(workflow_selector_row)
+        workflow_host_layout.addWidget(self.workflow_selector_row)
         self.workflow_tabs_scroll = make_scrollable_panel(
             self.workflow_tabs,
             "mapStudioWorkflowTabsScrollArea",
@@ -1840,7 +1842,6 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         )
         self.validation_output_dock.setWidget(self.bottom_tabs)
         self.addDockWidget(QtCore.Qt.DockWidgetArea.BottomDockWidgetArea, self.validation_output_dock)
-        self.tabifyDockWidget(self.workflow_dock, self.validation_output_dock)
         self.validation_output_dock.hide()
         self.statusBar().showMessage("Map Studio Level Editor ready.")
         self.main_splitter.setStretchFactor(0, 0)
@@ -1850,13 +1851,15 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         self.main_splitter.setCollapsible(1, False)
         self.main_splitter.setCollapsible(2, True)
         self.main_splitter.setSizes([260, 1380, 300])
-        self.resizeDocks((self.workflow_dock,), (280,), QtCore.Qt.Orientation.Vertical)
         self._update_map_studio_workspace_guide()
         self._refresh_map_studio_tool_belt()
         self._apply_map_studio_minimal_layout()
         from src.gui.modkit.world_panel import install_world_building
 
         self.world_building_panel = install_world_building(self)
+        from src.gui.modkit.map_layout import install_map_layout
+
+        self.map_layout = install_map_layout(self)
 
     def _connect(self) -> None:
         self.new_action.triggered.connect(self.new_kmap)
@@ -16204,6 +16207,7 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
             self.refresh_placeable_library()
         primitive_selection = tuple(self.viewport_panel.selected_room_primitives())
         self.setWindowTitle(f"Ghost-Studio Map Studio - Level Editor - {self.project.name}{' *' if self.project.dirty else ''}")
+        self.map_layout.refresh()
         self._sync_map_studio_viewport_resource_manager()
         # Warm the PIE player model cache in the background so the first Play
         # press does not block on the body/head share of MDL loading. Global
@@ -16445,22 +16449,16 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
             self.focus_viewport_action.setChecked(False)
         workflow_dock = getattr(self, "workflow_dock", None)
         if workflow_dock is not None:
-            workflow_dock.setFloating(False)
-            self.addDockWidget(QtCore.Qt.DockWidgetArea.BottomDockWidgetArea, workflow_dock)
-            workflow_dock.show()
+            self.map_layout.place_docks()
         validation_dock = getattr(self, "validation_output_dock", None)
         if validation_dock is not None:
             validation_dock.setFloating(False)
             self.addDockWidget(QtCore.Qt.DockWidgetArea.BottomDockWidgetArea, validation_dock)
-            if workflow_dock is not None:
-                self.tabifyDockWidget(workflow_dock, validation_dock)
             validation_dock.hide()
         if self.layout_manager is not None:
             self.apply_ghost_layout(self.layout_manager.get_layout())
         else:
             self.main_splitter.setSizes([260, 1380, 300])
-            if workflow_dock is not None:
-                self.resizeDocks((workflow_dock,), (280,), QtCore.Qt.Orientation.Vertical)
 
     def _show_help(self, topic: str) -> None:
         QtWidgets.QMessageBox.information(
@@ -16526,13 +16524,6 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         if hasattr(self, "left_splitter"):
             self.left_splitter.setHandleWidth(layout.spacing_value("splitterHandleWidth", 6))
             self.left_splitter.setSizes([max(360, layout.main_height - 220)])
-        workflow_dock = getattr(self, "workflow_dock", None)
-        if workflow_dock is not None and not workflow_dock.isFloating():
-            self.resizeDocks(
-                (workflow_dock,),
-                (max(220, min(360, layout.main_height // 3)),),
-                QtCore.Qt.Orientation.Vertical,
-            )
         bottom = layout.panel("outputLog")
         validation_dock = getattr(self, "validation_output_dock", None)
         if validation_dock is not None and validation_dock.isVisible() and not validation_dock.isFloating():

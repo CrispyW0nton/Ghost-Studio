@@ -6,8 +6,8 @@ from dataclasses import replace
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from src.core.modkit.look_presets import BUILTINS, DEFAULT, load_presets, save_preset
-from src.core.rendering.renderer_settings import LookSettings, RendererSettings
+from src.core.modkit.look_presets import BUILTINS, DEFAULT, ViewportLookSettings, load_presets, save_preset
+from src.core.rendering.renderer_settings import RendererSettings
 from src.gui.modkit import ui
 
 
@@ -16,7 +16,7 @@ class LookPanel(QtWidgets.QWidget):
         super().__init__(parent)
         self.ctx = ctx
         self.setObjectName("LookPanel")
-        self.look = self._current_settings().look
+        self.look = self._current_look()
         self.presets = dict(BUILTINS)
         self._controls: dict[str, QtWidgets.QWidget] = {}
         self._values: dict[str, QtWidgets.QLabel] = {}
@@ -57,6 +57,14 @@ class LookPanel(QtWidgets.QWidget):
         aa = self._card("Edge smoothing", "fxaa_enabled", "FXAA")
         self._slider(aa, "fxaa_strength", "Strength", 0, 1, 0.01, "Blend between the original color and edge-filtered color")
 
+        reflections = self._card("Reflections", "reflections_enabled", "Screen-space reflections")
+        self._slider(reflections, "reflection_strength", "Strength", 0, 1, 0.01,
+                     "Blend the reflected scene into the surface color")
+        self._slider(reflections, "reflection_roughness_limit", "Roughness limit", 0, 1, 0.01,
+                     "Limit reflections based on variation in the depth-derived surface normal")
+        self._slider(reflections, "reflection_distance", "Distance (m)", 1, 100, 1,
+                     "Maximum distance to search for reflected geometry")
+
         grade = self._card("Color grade", "grade_enabled", "Color grading")
         self._slider(grade, "exposure", "Exposure (EV)", -3, 3, 0.05, "Brighten or darken in stops")
         self._slider(grade, "contrast", "Contrast", 0.5, 1.5, 0.01, "Contrast around middle gray")
@@ -82,7 +90,7 @@ class LookPanel(QtWidgets.QWidget):
         shafts.addWidget(ui.label("Depth masks the rays; rotate toward the sun to see the effect.", "muted", wrap=True))
 
         cards = self._cards
-        image = self._scroll(cards["ao_enabled"], cards["fxaa_enabled"], cards["grade_enabled"])
+        image = self._scroll(cards["reflections_enabled"], cards["ao_enabled"], cards["fxaa_enabled"], cards["grade_enabled"])
         world = self._scroll(cards["fog_enabled"], cards["time_enabled"], cards["shafts_enabled"])
         body.addWidget(ui.splitter(left, ui.panel(image, title="Image"), ui.panel(world, title="Lighting and atmosphere"),
                                    sizes=(250, 650, 600)), 1)
@@ -99,6 +107,14 @@ class LookPanel(QtWidgets.QWidget):
         if isinstance(settings, RendererSettings):
             return settings
         return RendererSettings.from_settings(getattr(self.ctx.main_window, "settings_data", {}))
+
+    def _current_look(self) -> ViewportLookSettings:
+        live = self._current_settings().look
+        if isinstance(live, ViewportLookSettings):
+            return live
+        stored = (getattr(self.ctx.main_window, "settings_data", {}) or {}).get("renderer") or {}
+        look = stored.get("look")
+        return ViewportLookSettings.from_dict({**(look if isinstance(look, dict) else {}), **live.to_dict()})
 
     def _card(self, title: str, key: str, toggle: str) -> QtWidgets.QVBoxLayout:
         card = ui.Card(title, self)
@@ -209,7 +225,7 @@ class LookPanel(QtWidgets.QWidget):
         self._apply_timer.start()
         self._save_timer.start()
 
-    def _set_look(self, look: LookSettings) -> None:
+    def _set_look(self, look: ViewportLookSettings) -> None:
         self.look = look
         self._refresh_controls()
         self._apply_timer.start()
@@ -293,8 +309,10 @@ class LookPanel(QtWidgets.QWidget):
 
     def on_shown(self) -> None:
         if not self._apply_timer.isActive() and not self._before:
-            self.look = self._current_settings().look
+            self.look = self._current_look()
             self._refresh_controls()
+            if self.look.reflections_enabled and not isinstance(self._current_settings().look, ViewportLookSettings):
+                self._apply_timer.start()
         directory = self.ctx.saved_dir("LookPresets")
         self._preset_generation += 1
         generation = self._preset_generation

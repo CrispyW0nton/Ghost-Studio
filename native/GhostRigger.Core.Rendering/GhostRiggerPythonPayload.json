@@ -87,7 +87,7 @@
             "resource_name": "PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_LOOK",
             "source_path": "src/adapters/rendering/moderngl_look.py",
             "packaged_path": "Python/src/adapters/rendering/moderngl_look.py",
-            "sha256": "b58d0f8342260a8bc59509fccd65fda45896ad07de5e778a67f0384b2a74d77f"
+            "sha256": "fff1177481498dea28be300036bdc5441d1b20dd1a503dd9db89a07cb45fec3e"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_ADAPTERS_RENDERING_MODERNGL_PARTICLES",

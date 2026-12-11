@@ -7,7 +7,7 @@ import os
 import re
 import shutil
 import struct
-from collections import Counter
+from collections import Counter, defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
@@ -20,13 +20,14 @@ from PIL import Image
 from pykotor.common.language import Gender, Language, LocalizedString
 from pykotor.common.misc import ResRef
 from pykotor.resource.formats.erf import bytes_erf, read_erf
-from pykotor.resource.formats.gff import GFF, GFFFieldType, GFFList, GFFStruct, bytes_gff, read_gff
+from pykotor.resource.formats.gff import GFF, GFFBinaryReader, GFFBinaryWriter, GFFFieldType, GFFList, GFFStruct, bytes_gff, read_gff
 from pykotor.resource.formats.tlk import read_tlk
 from pykotor.resource.formats.tpc import TPCTextureFormat, read_tpc
 from pykotor.resource.formats.twoda import read_2da
 from pykotor.resource.type import ResourceType
 
 INFO, PARTY, GLOBALS, ARCHIVE = "savenfo.res", "PARTYTABLE.res", "GLOBALVARS.res", "SAVEGAME.sav"
+PLAYER_IFO = "pifo.ifo"
 SLOT_NUMBER = re.compile(r"^(\d{6})(?:\s*-|$)")
 ABILITIES = dict(zip(("Str", "Dex", "Con", "Int", "Wis", "Cha"),
                      ("Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma")))
@@ -339,6 +340,109 @@ def _set(owner: GFFStruct, key: str, kind: GFFFieldType, value: Any) -> None:
     getattr(owner, _SETTERS[kind])(key, value)
 
 
+_OUT_OF_LINE = {GFFFieldType.UInt64, GFFFieldType.Int64, GFFFieldType.Double,
+                GFFFieldType.String, GFFFieldType.ResRef, GFFFieldType.LocalizedString,
+                GFFFieldType.Binary, GFFFieldType.Vector3, GFFFieldType.Vector4}
+
+
+@dataclass(frozen=True)
+class _RawField:
+    data: bytes
+
+
+class _SaveGffReader(GFFBinaryReader):
+    """Retain the retail field payloads that the generic writer normalizes."""
+
+    def __init__(self, data: bytes) -> None:
+        super().__init__(data)
+        self.source = data
+        self.fields: dict[tuple[int, str], tuple[GFFStruct, GFFFieldType, Any, bytes]] = {}
+        self.order: dict[int, list[tuple[str, GFFFieldType, _RawField | None]]] = defaultdict(list)
+
+    def _load_field_value_by_id(self, owner, type_id, label, offset) -> None:
+        kind = GFFFieldType(type_id)
+        super()._load_field_value_by_id(owner, type_id, label, offset)
+        if kind in (GFFFieldType.List, GFFFieldType.Struct):
+            self.order[id(owner)].append((label, kind, None))
+            return
+        if kind in _OUT_OF_LINE:
+            raw = self.source[self._field_data_offset + offset:self._reader.position()]
+        else:
+            raw = struct.pack("<I", offset)
+        self.fields[id(owner), label] = owner, kind, owner.value(label), raw
+        self.order[id(owner)].append((label, kind, _RawField(raw)))
+
+
+@dataclass
+class _OrderedSaveStruct:
+    struct_id: int
+    fields: list[tuple[str, GFFFieldType, Any]]
+
+    def __len__(self) -> int:
+        return len(self.fields)
+
+    def __iter__(self):
+        return iter(self.fields)
+
+
+class _SaveGffWriter(GFFBinaryWriter):
+    def __init__(self, gff: GFF, target: bytearray, source: _SaveGffReader) -> None:
+        super().__init__(gff, target)
+        self.source = source
+        self._owner: GFFStruct = gff.root
+
+    def _build_struct(self, owner: GFFStruct) -> None:
+        previous, self._owner = self._owner, owner
+        try:
+            original = self.source.order.get(id(owner), ())
+            last = {label: i for i, (label, _, _) in enumerate(original)}
+            if len(last) == len(original):
+                super()._build_struct(owner)
+                return
+            # Retail files can repeat a field label. PyKotor exposes the last value.
+            current = {label: (label, kind, value) for label, kind, value in owner}
+            fields = []
+            for i, (label, kind, raw) in enumerate(original):
+                if label not in current:
+                    continue
+                if i == last[label]:
+                    fields.append(current.pop(label))
+                elif raw is not None:
+                    fields.append((label, kind, raw))
+                else:
+                    raise ValueError(f"Cannot safely rewrite a repeated GFF container: {label}")
+            super()._build_struct(_OrderedSaveStruct(owner.struct_id, fields + list(current.values())))
+        finally:
+            self._owner = previous
+
+    def _build_field(self, label, value, kind) -> None:
+        original = self.source.fields.get((id(self._owner), label))
+        if isinstance(value, _RawField):
+            raw = value.data
+        elif original is not None and kind == original[1] and (value is original[2] or value == original[2]):
+            raw = original[3]
+        else:
+            super()._build_field(label, value, kind)
+            return
+        self._field_count += 1
+        self._field_writer.write_uint32(kind.value)
+        self._field_writer.write_uint32(self._label_index(label))
+        if kind in _OUT_OF_LINE:
+            self._field_writer.write_uint32(self._field_data_writer.size())
+            self._field_data_writer.end()
+            self._field_data_writer.write_bytes(raw)
+        else:
+            self._field_writer.write_bytes(raw)
+
+
+def _encode_document(doc: GFF, source: _SaveGffReader) -> bytes:
+    raw = bytearray()
+    _SaveGffWriter(doc, raw, source).write()
+    if bytes_gff(read_gff(raw)) != bytes_gff(doc):
+        raise IOError("The edited GFF did not round-trip with its original field order and values.")
+    return bytes(raw)
+
+
 def _archive(data: bytes) -> Any:
     result = read_erf(data)
     count = struct.unpack_from("<I", data, 16)[0]
@@ -373,9 +477,12 @@ class SaveGame:
     def __init__(self, folder: Path, game: str) -> None:
         folder = folder.resolve()
         self.files = {name: (folder / name).read_bytes() for name in (INFO, PARTY, GLOBALS, ARCHIVE)}
-        self.documents: dict[ResourcePath, GFF] = {
-            (name,): read_gff(self.files[name]) for name in (INFO, PARTY, GLOBALS)
-        }
+        if (folder / PLAYER_IFO).is_file():
+            self.files[PLAYER_IFO] = (folder / PLAYER_IFO).read_bytes()
+        self.documents: dict[ResourcePath, GFF] = {}
+        self._gff_sources: dict[ResourcePath, _SaveGffReader] = {}
+        for name in (INFO, PARTY, GLOBALS):
+            self.document((name,))
         self.archives = {(ARCHIVE,): _archive_members(_archive(self.files[ARCHIVE]))}
         self.slot = _slot(folder, game, self.info)
         self.history: list[_Edit] = []
@@ -423,7 +530,9 @@ class SaveGame:
 
     def document(self, path: ResourcePath) -> GFF:
         if path not in self.documents:
-            self.documents[path] = read_gff(self.raw(path))
+            source = _SaveGffReader(self.raw(path))
+            self.documents[path] = source.load()
+            self._gff_sources[path] = source
         return self.documents[path]
 
     def _player_in(self, path: ResourcePath) -> GFFStruct | None:
@@ -442,9 +551,10 @@ class SaveGame:
             player = self._player_in(self.ifo_key)
             if player is not None:
                 self.characters.append(Character("player", self.ifo_key, player))
-        if not self.characters and self.slot.game == "K2":
-            for path in ((ARCHIVE, "pifo.ifo"), (ARCHIVE, "pc.utc"), (*module, "pifo.ifo"), (*module, "pc.utc")):
-                if (len(path) == 2 or self.exists(module)) and self.exists(path):
+        if not self.characters:
+            for path in ((PLAYER_IFO,), (ARCHIVE, PLAYER_IFO), (ARCHIVE, "pc.utc"),
+                         (*module, PLAYER_IFO), (*module, "pc.utc")):
+                if (len(path) < 3 or self.exists(module)) and self.exists(path):
                     player = self._player_in(path) if path[-1].endswith(".ifo") else self.document(path).root
                     if player is not None:
                         self.characters.append(Character("player", path, player))
@@ -709,11 +819,8 @@ class SaveGame:
 
     def _changes(self, extra: dict[ResourcePath, bytes] | None = None) -> dict[str, bytes]:
         dirty = {path for edit in self.history[:self.cursor] for path in edit.resources}
-        replacements = {path: bytes(bytes_gff(self.documents[path])) for path in dirty}
+        replacements = {path: _encode_document(self.documents[path], self._gff_sources[path]) for path in dirty}
         replacements.update(extra or {})
-        for path, raw in replacements.items():
-            if bytes(bytes_gff(read_gff(raw))) != raw:
-                raise IOError(f"{path[-1]} did not round-trip through the GFF reader.")
         nested = {path[:-1] for path in replacements if len(path) == 3}
         for path in nested:
             members = {p[-1]: data for p, data in replacements.items() if p[:-1] == path}
@@ -755,13 +862,14 @@ class SaveGame:
         number = next((value for value in range(2, 1_000_000) if value not in numbers), None)
         if number is None:
             raise ValueError("There are no free numbered slots in this folder.")
-        info = deepcopy(self.documents[(INFO,)])
+        info_source = _SaveGffReader(_encode_document(self.documents[(INFO,)], self._gff_sources[(INFO,)]))
+        info = info_source.load()
         info.root.set_string("SAVEGAMENAME", name)
         if info.root.exists("SAVENUMBER"):
             info.root.set_uint32("SAVENUMBER", number)
         if info.root.exists("TIMESTAMP"):
             info.root.set_uint64("TIMESTAMP", int((datetime.now().timestamp() + 11_644_473_600) * 10_000_000))
-        changes = self._changes({(INFO,): bytes(bytes_gff(info))})
+        changes = self._changes({(INFO,): _encode_document(info, info_source)})
         backup = self._backup(backup_root)
         target = parent / f"{number:06d} - {name}"
         with TemporaryDirectory(prefix=".save-copy-", dir=parent) as temp:

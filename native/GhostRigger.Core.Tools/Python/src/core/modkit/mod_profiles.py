@@ -220,9 +220,12 @@ class Plan:
     changes: list[Change] = field(default_factory=list)
     next_entries: dict = field(default_factory=dict)
     blocked: list[str] = field(default_factory=list)
+    recovery: Path | None = None
 
     @property
     def can_execute(self) -> bool:
+        if self.recovery is not None:
+            return True
         return (not self.blocked or self.kind == "remove") and (
             bool(self.changes) or (self.kind == "apply" and not self.blocked) or
             (self.kind == "remove" and not self.blocked and self.old_ledger["profile"] is not None)
@@ -350,6 +353,8 @@ class ProfileStore:
     def plan(self, game: str, directory: Path, profile: str | None, sources: list[str]) -> Plan:
         directory = _root(directory)
         self._check_store(directory)
+        if pending := self._recovery_plan(game, directory):
+            return pending
         ledger = self._ledger(game, directory)
         remove = profile is None
         plan = Plan(game, directory, "remove" if remove else "apply", profile, ledger)
@@ -400,23 +405,81 @@ class ProfileStore:
         path.mkdir(parents=True, exist_ok=False)
         return path
 
+    def _marker(self, game: str) -> Path:
+        return self.directory / f"commit-{_game(game)}.lock"
+
     @contextmanager
     def _lock(self, game: str):
         self.directory.mkdir(parents=True, exist_ok=True)
-        lock = self.directory / f"commit-{_game(game)}.lock"
+        guard = self.directory / f"commit-{_game(game)}.guard"
+        if guard.exists() or guard.is_symlink():
+            _regular(guard)
+        with guard.open("a+b") as stream:
+            stream.seek(0)
+            try:
+                if os.name == "nt":
+                    import msvcrt
+
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                raise ValueError("Another file transaction is active.") from exc
+            yield
+
+    def _recovery_plan(self, game: str, directory: Path) -> Plan | None:
+        marker = self._marker(game)
+        if not marker.exists():
+            return None
+        root = self._backup_root(game)
         try:
-            with lock.open("x", encoding="utf-8") as stream:
-                stream.write("A file transaction is active. If interrupted, inspect backups before clearing this lock.")
-        except FileExistsError as exc:
-            raise ValueError(f"Another or interrupted transaction is present: {lock}") from exc
-        try:
-            yield lock
-        except BaseException:
-            # The caller deletes the lock after a successful rollback. If rollback
-            # fails or the process stops, it remains as an explicit recovery gate.
-            raise
-        else:
-            lock.unlink()
+            name = _read_json(marker, {})["transaction"]
+            _filename(name)
+            tx = root / name
+        except json.JSONDecodeError:
+            # Earlier builds recorded a prepared journal but left a text lock.
+            prepared = [path.parent for path in root.glob("*/ledger.json")
+                        if (record := _read_json(path, {})).get("state") == "prepared"
+                        and record.get("directory") == str(directory)]
+            if len(prepared) != 1:
+                raise ValueError(f"Cannot identify the interrupted transaction from {marker}.")
+            tx = prepared[0]
+        if not tx.is_dir() or _is_link(tx.lstat()):
+            raise ValueError(f"Invalid recovery directory: {tx}")
+        journal = _read_json(tx / "ledger.json", {})
+        if journal.get("version") != 1 or journal.get("directory") != str(directory):
+            raise ValueError("The interrupted transaction belongs to a different installation or has an invalid journal.")
+        current_ledger = self._ledger(game, directory)
+        plan = Plan(game, directory, "recover interrupted transaction", None, current_ledger, recovery=tx)
+        if journal["state"] in {"committed", "rolled back"}:
+            return plan
+        if journal["state"] != "prepared":
+            raise ValueError(f"Invalid recovery journal: {tx}")
+        previous = journal["previous_ledger"]
+        if journal["kind"] in {"apply", "remove"}:
+            entries = journal["next_entries"]
+            active = journal["profile"] if journal["kind"] == "apply" else (previous["profile"] if entries else None)
+            committed = {**previous, "profile": active, "entries": entries}
+            if current_ledger == committed and committed != previous:
+                return plan
+        if current_ledger != previous:
+            raise ValueError("The active profile changed after the interrupted transaction.")
+        for change in reversed(journal["changes"]):
+            target, before, written = change["target"], change["before"], change["written"]
+            current = _current(_target(directory, target))
+            if current == before:
+                continue
+            if current != written:
+                plan.blocked.append(f"{target}: changed after the interrupted transaction")
+                continue
+            backup = tx / "before" / _key(target)
+            if before is not None and _current(backup) != before:
+                raise ValueError(f"Missing or changed recovery backup: {backup}")
+            plan.changes.append(Change(target, current, Payload(backup, before) if before else None,
+                                       "Restore" if before else "Remove"))
+        return plan
 
     def execute(self, plan: Plan) -> str:
         """Commit only the reviewed plan, with preflight, verified backups and rollback."""
@@ -424,7 +487,17 @@ class ProfileStore:
             raise ValueError("This preview contains no safe changes.")
         game, directory = _game(plan.game), _root(plan.directory)
         self._check_store(directory)
-        with self._lock(game) as lock:
+        with self._lock(game):
+            lock = self._marker(game)
+            pending = self._recovery_plan(game, directory)
+            if pending is not None or plan.recovery is not None:
+                if pending is None or plan != pending:
+                    raise ValueError("An interrupted transaction needs a fresh preview before continuing.")
+                for change in pending.changes:
+                    self._write_change(directory, change, change.payload)
+                lock.unlink()
+                kept = f" Kept {', '.join(pending.blocked)}." if pending.blocked else ""
+                return f"Interrupted transaction recovered. {len(pending.changes)} file changes reversed.{kept}"
             try:
                 if self._ledger(game, directory) != plan.old_ledger:
                     raise ValueError("The active ledger changed. Preview again.")
@@ -462,6 +535,7 @@ class ProfileStore:
                 journal["previous_ledger"] = plan.old_ledger
                 journal["next_entries"] = entries
                 _atomic_json(tx / "ledger.json", journal)
+                _atomic_json(lock, {"transaction": tx.name})
             except Exception:
                 lock.unlink(missing_ok=True)
                 raise
@@ -469,13 +543,8 @@ class ProfileStore:
             completed: list[Change] = []
             try:
                 for change in changes:
-                    target = _target(directory, change.target)
-                    if _current(target) != change.before:
-                        raise ValueError(f"{change.target} changed during commit.")
-                    if change.after is None:
-                        target.unlink()
-                    else:
-                        _copy_verified(Payload(tx / "after" / change.target, change.after), target, expected=change.before)
+                    payload = Payload(tx / "after" / change.target, change.after) if change.payload else None
+                    self._write_change(directory, change, payload)
                     completed.append(change)
                 if plan.kind in ("apply", "remove"):
                     active = plan.profile if plan.kind == "apply" else (
@@ -508,7 +577,18 @@ class ProfileStore:
 
             journal["state"] = "committed"
             _atomic_json(tx / "ledger.json", journal)
+            lock.unlink()
         return f"{len(plan.changes)} file changes completed; {len(plan.blocked)} left untouched. Backup: {tx.name}"
+
+    @staticmethod
+    def _write_change(directory: Path, change: Change, payload: Payload | None) -> None:
+        target = _target(directory, change.target)
+        if _current(target) != change.before:
+            raise ValueError(f"{change.target} changed during commit.")
+        if payload is None:
+            target.unlink()
+        else:
+            _copy_verified(payload, target, expected=change.before)
 
     def _record_module(self, tx: Path, game: str, directory: Path, name: str,
                        path: Path, digest: str) -> ModuleBackup:
@@ -550,6 +630,8 @@ class ProfileStore:
     def plan_restore_module(self, game: str, directory: Path, backup: ModuleBackup) -> Plan:
         directory = _root(directory)
         self._check_store(directory)
+        if pending := self._recovery_plan(game, directory):
+            return pending
         if backup.game != game or backup.directory != str(directory):
             raise ValueError("That backup belongs to another installation.")
         if backup not in self.module_backups(game, directory, backup.name):

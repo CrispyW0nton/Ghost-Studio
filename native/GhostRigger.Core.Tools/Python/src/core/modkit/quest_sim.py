@@ -1,4 +1,4 @@
-"""Evidence-led quest preview; never execute compiled scripts or the game."""
+"""Evidence-led quest preview with an isolated NWScript VM."""
 
 from __future__ import annotations
 
@@ -6,15 +6,37 @@ from collections import defaultdict, deque
 from dataclasses import dataclass
 from functools import lru_cache
 import json
-from typing import Iterable
+from typing import Callable, Iterable
 
 from pykotor.extract.talktable import TalkTable
 from pykotor.resource.formats.gff import GFFContent, read_gff
+from pykotor.resource.formats.ncs import read_ncs
 
 from src.core.modules.map_studio_pie_dialogue import _localized_text
+from src.core.modules.map_studio_pie_nwscript_vm import (
+    MapStudioPIEScriptContext, NCSExecutionError, NCSVirtualMachine, _function_table,
+)
 from src.core.scripting.data_authoring import JournalQuestRecord
 from .dialogue_sim import Condition, Conditions, Link, resref
-from .quest_graph import Evidence, EvidenceIndex, Resource, _NCS, _child, _game_folder
+from .quest_graph import EvidenceIndex, Resource, _NCS, _child, _game_folder, dialogue_actions
+
+
+_GlobalValue = int | bool | str
+_Parameters = tuple[int, int, int, int, int, str]
+_DEFAULT_PARAMETERS: _Parameters = (0, 0, 0, 0, 0, "")
+_GLOBAL_TYPES = {"Number": int, "Boolean": bool, "String": str}
+_GLOBALS = {f"{verb}Global{kind}": (verb, value_type)
+            for kind, value_type in _GLOBAL_TYPES.items() for verb in ("Get", "Set")}
+_GLOBALS["IncrementGlobalNumber"] = "Increment", int
+_LOCAL_SETTERS = {"SetLocalBoolean", "SetLocalNumber"}
+_PURE_ROUTINES = {"IntToString", "StringToInt", "IntToFloat", "FloatToInt", "GetStringLength",
+                  "GetStringLowerCase", "GetStringUpperCase", "GetObjectByTag", "GetTag"}
+_PREVIEW_OBJECTS = {"GetFirstPC": 2, "GetPCSpeaker": 2, "GetModule": 3, "GetArea": 4}
+
+
+@lru_cache(maxsize=2)
+def _void_routines(game: str) -> frozenset[str]:
+    return frozenset(routine.name for routine in _function_table(game) if routine.returntype.name == "VOID")
 
 
 @dataclass(frozen=True)
@@ -23,22 +45,33 @@ class PreviewEvent:
     label: str
     detail: str
     target: int | None = None
+    globals: tuple[tuple[str, _GlobalValue], ...] = ()
+    journal: tuple[tuple[str, int], ...] = ()
+    pictures: tuple[tuple[tuple[str, str], int], ...] = ()
+
+    @property
+    def can_step(self) -> bool:
+        return (self.status in {"Reachable", "Manual trigger"}
+                and bool(self.target is not None or self.globals or self.journal or self.pictures))
 
 
 @dataclass
 class PreviewLine:
     text: str
-    scripts: tuple[str, ...]
+    actions: tuple[tuple[str, _Parameters], ...]
     links: tuple[Link, ...]
+    journal: tuple[str, int] | None = None
 
 
-def _links(rows, prefix: str) -> tuple[Link, ...]:
+def _links(rows, prefix: str, game: str) -> tuple[Link, ...]:
     links = []
     for row in rows:
         conditions = []
         for active, suffix, string_suffix, negate in (
             ("Active", "", "A", "Not"), ("Active2", "b", "B", "Not2")
         ):
+            if game == "K1" and active == "Active2":
+                break
             if script := resref(row.get(active, "")):
                 params = tuple(int(row.get(f"Param{i}{suffix}", 0)) for i in range(1, 6))
                 params += (str(row.get(f"ParamStr{string_suffix}", "")),)
@@ -55,7 +88,7 @@ class DialoguePreview:
     conditions: Conditions
 
     @classmethod
-    def load(cls, resource: Resource, payload: bytes, resolve) -> "DialoguePreview":
+    def load(cls, resource: Resource, payload: bytes, resolve, game: str = "K2") -> "DialoguePreview":
         gff = read_gff(payload)
         if gff.content != GFFContent.DLG:
             raise ValueError("Expected a DLG resource.")
@@ -66,12 +99,14 @@ class DialoguePreview:
             ("E", "EntryList", "RepliesList", "R"), ("R", "ReplyList", "EntriesList", "E")
         ):
             for i, node in enumerate(gff.root.get(field, [])):
+                tag = str(node.get("Quest", "") or "").casefold()
                 nodes[f"{prefix}{i}"] = PreviewLine(
                     _localized_text(node.get("Text"), resolve),
-                    tuple(script for name in ("Script", "Script2") if (script := resref(node.get(name, "")))),
-                    _links(node.get(outgoing, []), target),
+                    dialogue_actions(node, game),
+                    _links(node.get(outgoing, []), target, game),
+                    (tag, int(node["QuestEntry"])) if tag and "QuestEntry" in node else None,
                 )
-        return cls(resource, nodes, _links(gff.root.get("StartingList", []), "E"), Conditions({}))
+        return cls(resource, nodes, _links(gff.root.get("StartingList", []), "E", game), Conditions({}))
 
     def condition_scripts(self) -> set[str]:
         return {condition.script for links in (self.starters, *(node.links for node in self.nodes.values()))
@@ -79,19 +114,127 @@ class DialoguePreview:
 
     def reachable(self) -> dict[str, bool]:
         """True = known pass; False = possible due to an unsupported predicate."""
-        ranks: dict[str, bool] = {}
-        queue = deque((link, True) for link in self.starters)
+        return {key: not dependencies for key, dependencies in self.reachable_conditions().items()}
+
+    def reachable_conditions(self) -> dict[str, tuple[str, ...]]:
+        ranks: dict[str, tuple[str, ...]] = {}
+        queue = deque((link, ()) for link in self.starters)
         while queue:
-            link, certain = queue.popleft()
-            result, _unknown = self.conditions.link(link)
+            link, dependencies = queue.popleft()
+            result, unknown = self.conditions.link(link)
             if result is False or link.target not in self.nodes:
                 continue
-            rank = certain and result is True
-            if link.target in ranks and (ranks[link.target] or not rank):
+            rank = tuple(dict.fromkeys((*dependencies, *(condition.script for condition in unknown))))
+            if link.target in ranks and (not ranks[link.target] or rank):
                 continue
             ranks[link.target] = rank
             queue.extend((child, rank) for child in self.nodes[link.target].links)
         return ranks
+
+
+class _DialogueActions(MapStudioPIEScriptContext):
+    def __init__(self, game: str, load: Callable, globals_: dict[str, _GlobalValue], journal: dict[str, int]) -> None:
+        super().__init__(game=game)
+        self.load = load
+        self.globals = dict(globals_)
+        self.journal = dict(journal)
+        self.pictures: dict[tuple[str, str], int] = {}
+        self.effects: list[str] = []
+        self.dependencies: list[str] = []
+        self.parameters = _DEFAULT_PARAMETERS
+        self.run_script_var = -1
+        self.stack: list[str] = []
+        self._void = _void_routines(game)
+
+    def object_tag(self, object_id: int) -> str:
+        target = self.resolve_object(object_id)
+        tag = super().object_tag(target)
+        if tag:
+            return tag
+        return {0: "dialogue owner", 2: "player", 3: "module", 4: "area"}.get(target, str(target))
+
+    def run(self, name: str, parameters: _Parameters, target: int = 0, script_var: int = -1) -> None:
+        if name in self.stack or len(self.stack) >= 8:
+            raise NCSExecutionError(f"script recursion through {name}.ncs")
+        try:
+            ncs = self.load(name)
+        except (OSError, ValueError, IndexError, TypeError) as exc:
+            raise NCSExecutionError(f"{name}.ncs could not be read ({exc})") from exc
+        if ncs is None:
+            raise NCSExecutionError(f"missing script {name}.ncs")
+        previous = self.parameters, self.vm, self.self_object_id, self.run_script_var
+        self.parameters, self.self_object_id, self.run_script_var = parameters, target, script_var
+        self.stack.append(name)
+        start = len(self.result.warnings)
+        try:
+            NCSVirtualMachine(ncs.instructions, self, instruction_budget=30_000).run()
+            if len(self.result.warnings) != start:
+                raise NCSExecutionError(self.result.warnings[start].split(": ", 1)[-1])
+        finally:
+            self.stack.pop()
+            self.parameters, self.vm, self.self_object_id, self.run_script_var = previous
+
+    def _write_journal(self, tag: str, stage: int, allow_lower: bool = False) -> None:
+        if allow_lower or stage >= self.journal.get(tag, 0):
+            self.journal[tag] = stage
+
+    def call(self, name, params, saved_state):
+        if name == "GetScriptParameter":
+            index = int(params[0])
+            if 1 <= index <= 5:
+                return self.parameters[index - 1]
+            raise NCSExecutionError(f"script parameter {index}")
+        if name == "GetScriptStringParameter":
+            return self.parameters[5]
+        if name == "GetRunScriptVar":
+            return self.run_script_var
+        if name == "ExecuteScript":
+            script = resref(params[0])
+            self.run(script, _DEFAULT_PARAMETERS, self.resolve_object(params[1]), int(params[2]))
+            return None
+        if name in _PREVIEW_OBJECTS:
+            return _PREVIEW_OBJECTS[name]
+        if name in {"GetLocalBoolean", "GetLocalNumber"}:
+            key = self.object_tag(params[0]), int(params[1])
+            values = self.result.local_booleans if name == "GetLocalBoolean" else self.result.local_numbers
+            if key in values:
+                return values[key]
+            raise NCSExecutionError(f"{name} on object {key[0] or params[0]}, index {key[1]}")
+        if name in _GLOBALS:
+            verb, value_type = _GLOBALS[name]
+            key = str(params[0]).casefold()
+            if verb == "Get":
+                value = self.globals.get(key, value_type())
+                if type(value) is not value_type:
+                    raise NCSExecutionError(f"typed global {key}")
+                return value
+            value = value_type(params[1])
+            if verb == "Increment":
+                previous = self.globals.get(key, 0)
+                if type(previous) is not int:
+                    raise NCSExecutionError(f"numeric global {key}")
+                value += previous
+            self.globals[key] = value & 255 if value_type is int else value
+        elif name == "GetJournalEntry":
+            return self.journal.get(str(params[0]).casefold(), 0)
+        elif name == "AddJournalQuestEntry":
+            self._write_journal(str(params[0]).casefold(), int(params[1]), bool(int(params[2])))
+        elif name == "RemoveJournalQuestEntry":
+            self.journal[str(params[0]).casefold()] = 0
+        elif name == "SetJournalQuestEntryPicture":
+            self.pictures[(str(params[0]).casefold(), self.object_tag(params[1]))] = int(params[2])
+        elif name in _LOCAL_SETTERS:
+            super().call(name, params, saved_state)
+        elif name in _PURE_ROUTINES or name == "AssignCommand":
+            return super().call(name, params, saved_state)
+        elif name not in self._void:
+            raise NCSExecutionError(f"{name}({', '.join(map(repr, params))})")
+        else:
+            self.dependencies.append(f"{self.stack[-1]}.ncs · {name}")
+            return None
+        args = ", ".join(map(repr, params))
+        self.effects.append(f"{self.stack[-1]}.ncs · {name}({args})")
+        return None
 
 
 @dataclass(frozen=True)
@@ -201,19 +344,26 @@ def assess(quest: JournalQuestRecord, index: EvidenceIndex, start: int | None = 
 
 class QuestSimulator:
     def __init__(self, quest: JournalQuestRecord, index: EvidenceIndex | None,
-                 dialogues: Iterable[DialoguePreview] = (), failed: int = 0) -> None:
+                 dialogues: Iterable[DialoguePreview] = (), failed: int = 0, *, game: str = "K2",
+                 script: Callable = lambda _context, _name: None) -> None:
         self.quest = quest
         self.index = index
         self.dialogues = tuple(dialogues)
         self.failed = failed
         self.globals: dict[str, int | bool | str] = {}
+        self.journal: dict[str, int] = {}
+        self.pictures: dict[tuple[str, str], int] = {}
         self.stage = 0
+        self.game, self.script = game, script
         self._known_stages = {entry.entry_id for entry in quest.entries}
+        self._events_key = None
+        self._events: tuple[PreviewEvent, ...] = ()
 
     def set_stage(self, stage: int) -> None:
         if stage not in self._known_stages and stage != 0:
             raise ValueError(f"Stage {stage} is absent from the journal.")
         self.stage = stage
+        self.journal[self.quest.tag.casefold()] = stage
 
     def set_global(self, name: str, value: str) -> None:
         name, value = name.strip().casefold(), value.strip()
@@ -230,16 +380,48 @@ class QuestSimulator:
     def reset(self) -> None:
         self.stage = 0
         self.globals.clear()
+        self.journal.clear()
+        self.pictures.clear()
 
     def _update_conditions(self, preview: DialoguePreview) -> None:
         preview.conditions.state.globals = self.globals
-        preview.conditions.state.plot = {self.quest.tag.casefold(): self.stage}
+        preview.conditions.state.plot = {**self.journal, self.quest.tag.casefold(): self.stage}
+
+    def _preview_actions(self, preview: DialoguePreview, node: PreviewLine, label: str,
+                         status: str, text: str) -> PreviewEvent:
+        journal = {**self.journal, self.quest.tag.casefold(): self.stage}
+        context = _DialogueActions(self.game, lambda name: self.script(preview.resource, name), self.globals, journal)
+        if node.journal is not None:
+            context._write_journal(*node.journal)
+            context.effects.append(f"Dialogue journal entry {node.journal[0]} → {node.journal[1]}")
+        for name, parameters in node.actions:
+            start = len(context.effects), len(context.dependencies)
+            try:
+                context.run(name, parameters)
+            except (NCSExecutionError, TypeError, ValueError, OverflowError) as exc:
+                context.dependencies.append(f"{name}.ncs · {exc}")
+                continue
+            if start == (len(context.effects), len(context.dependencies)):
+                context.effects.append(f"{name}.ncs ran with no tracked state change")
+        changes = tuple((key, value) for key, value in context.globals.items()
+                        if key not in self.globals or type(value) is not type(self.globals[key]) or self.globals[key] != value)
+        stages = tuple((tag, value) for tag, value in context.journal.items() if journal.get(tag) != value)
+        target = dict(stages).get(self.quest.tag.casefold())
+        if target not in self._known_stages and target != 0:
+            target = None
+        dependencies = tuple(f"Depends on {item}" for item in dict.fromkeys(context.dependencies))
+        if dependencies and status == "Reachable":
+            status = "Possible"
+        return PreviewEvent(status, label, "\n".join((text, *context.effects, *dependencies)), target,
+                            changes, stages, tuple(context.pictures.items()))
 
     def events(self) -> tuple[PreviewEvent, ...]:
         if self.index is None:
             return ()
+        key = self.stage, tuple((k, type(v), v) for k, v in self.globals.items()), tuple(self.journal.items())
+        if key == self._events_key:
+            return self._events
         refs = self.index.for_quest(self.quest.tag)
-        by_dialogue: dict[tuple[Resource, str], list[Evidence]] = defaultdict(list)
         events: set[PreviewEvent] = set()
         for ref in refs:
             if ref.resource.kind == _NCS:
@@ -248,41 +430,36 @@ class QuestSimulator:
                 target = ref.stage if ref.writes and ref.stage in self._known_stages else None
                 events.add(PreviewEvent("Manual trigger" if target is not None else "Unverified",
                                        f"{ref.module} · {ref.file}", ref.detail, target))
-            else:
-                by_dialogue[ref.resource, ref.node].append(ref)
         for preview in self.dialogues:
             self._update_conditions(preview)
-            reachable = preview.reachable()
-            for node_key, certain in reachable.items():
+            for node_key, conditions in preview.reachable_conditions().items():
                 node = preview.nodes[node_key]
-                matches = by_dialogue[preview.resource, node_key]
-                # Include reached lines, and distinguish their attached actions from
-                # independently callable scripts. Nothing is executed here.
-                status = "Reachable" if certain else "Possible"
+                status = "Possible" if conditions else "Reachable"
                 source = f"{preview.resource.module} · {preview.resource.file} / {node_key}"
                 text = node.text.strip() or "(No spoken text)"
-                written = [ref for ref in matches if ref.writes and ref.stage in self._known_stages]
-                if written:
-                    for ref in written:
-                        events.add(PreviewEvent(status, f"{source} → Stage {ref.stage}",
-                                               f"{text}\n{ref.detail}", ref.stage))
-                else:
-                    events.add(PreviewEvent(status, source, text))
-                for script in node.scripts:
-                    events.add(PreviewEvent(status, f"{source} · {script}.ncs", "Action attached to this dialogue node."))
+                if conditions:
+                    text += "\nDepends on " + ", ".join(f"{name}.ncs" for name in conditions)
+                events.add(self._preview_actions(preview, node, source, status, text)
+                           if node.actions or node.journal else PreviewEvent(status, source, text))
                 for link in node.links:
                     for condition in link.conditions:
                         events.add(PreviewEvent(status, f"{source} · {condition.script}.ncs",
                                                 f"Condition consulted for link to {link.target}."))
         order = {"Reachable": 0, "Possible": 1, "Manual trigger": 2, "Unverified": 3}
-        return tuple(sorted(events, key=lambda e: (order[e.status], e.target is None, e.label, e.detail)))
+        self._events_key = key
+        self._events = tuple(sorted(events, key=lambda e: (order[e.status], not e.can_step, e.label, e.detail)))
+        return self._events
 
     def step(self, event: PreviewEvent) -> None:
-        if event.target is None:
-            raise ValueError("Select a journal-write event with a destination stage.")
+        if not event.can_step:
+            raise ValueError("Select an event with a confirmed preview state change.")
         if event not in self.events():
             raise ValueError("That event is no longer available in the preview.")
-        self.set_stage(event.target)
+        self.globals.update(event.globals)
+        self.journal.update(event.journal)
+        self.pictures.update(event.pictures)
+        if event.target is not None:
+            self.set_stage(event.target)
 
     def summary(self) -> str:
         completed = any(e.entry_id == self.stage and e.end for e in self.quest.entries)
@@ -300,9 +477,9 @@ class QuestSimulator:
             f"{state}\n"
             f"Dead ends (non-completion stages without an indexed outgoing path): {ids(findings.dead_ends)}\n"
             f"Unreachable from stage {current} by indexed paths: {ids(findings.unreachable)}\n"
-            f"No confirmed write: {ids(findings.missing_writes)}\n"
+            f"No indexed write: {ids(findings.missing_writes)}\n"
             "Possible = unknown condition; manual trigger = runtime event not established. "
-            "Unset values use preview defaults; script side effects are not executed. "
+            "Unset values use preview defaults. The NWScript sandbox previews tracked state changes. "
             "Results describe indexed evidence, not complete engine reachability."
         )
         if self.failed:
@@ -315,7 +492,7 @@ class QuestSimulator:
 def prepare_simulator(manager, game: str, quest: JournalQuestRecord,
                       index: EvidenceIndex | None) -> QuestSimulator:
     if not index:
-        return QuestSimulator(quest, index)
+        return QuestSimulator(quest, index, game=game)
     folder = _game_folder(manager, game)
     talktable_path = _child(folder, "dialog.tlk")
     talktable = TalkTable(talktable_path) if talktable_path else None
@@ -329,7 +506,6 @@ def prepare_simulator(manager, game: str, quest: JournalQuestRecord,
 
     @lru_cache(maxsize=4096)
     def condition_source(resource: Resource) -> str:
-        from pykotor.resource.formats.ncs import read_ncs
         from src.core.scripting.ncs_decompiler import decompile_ncs_source
 
         try:
@@ -346,6 +522,15 @@ def prepare_simulator(manager, game: str, quest: JournalQuestRecord,
             pass
         return ""
 
+    @lru_cache(maxsize=512)
+    def program(source: Resource):
+        payload = source.load(manager, game)
+        return read_ncs(payload) if payload else None
+
+    def load_script(context: Resource, name: str):
+        source = index.script(context, name)
+        return program(source) if source else None
+
     previews = []
     failed = 0
     for resource in index.dialogues(quest.tag):
@@ -353,7 +538,7 @@ def prepare_simulator(manager, game: str, quest: JournalQuestRecord,
             data = resource.load(manager, game)
             if not data:
                 raise ValueError("Dialogue unavailable")
-            preview = DialoguePreview.load(resource, data, text)
+            preview = DialoguePreview.load(resource, data, text, game)
             sources = {}
             for script in preview.condition_scripts():
                 if source := index.script(resource, script):
@@ -362,4 +547,4 @@ def prepare_simulator(manager, game: str, quest: JournalQuestRecord,
             previews.append(preview)
         except Exception:
             failed += 1
-    return QuestSimulator(quest, index, previews, failed)
+    return QuestSimulator(quest, index, previews, failed, game=game, script=load_script)

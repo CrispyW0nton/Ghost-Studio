@@ -168,7 +168,8 @@ def test_python_payload_manifest_covers_every_python_source_and_dll_project() ->
     # dialog. Unreal level import adds IO bundle, Math space and Scene bridge.
     # Native Unreal import adds three Scene, three IO, one Math, one Workflow
     # and one GUI Display payload; the editor plugin runs inside Unreal.
-    assert len(payload_files) == 1096
+    # Dec 11: main already held 1534; the Map Studio agent layer, UV, graphics and 3D cutscene pages add 11.
+    assert len(payload_files) == 1545
     assert set(source_files).issubset(set(payload_files))
     assert payload_projects == dll_projects
 

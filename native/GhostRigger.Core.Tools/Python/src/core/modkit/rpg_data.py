@@ -17,9 +17,12 @@ from pykotor.common.language import Gender, Language, LocalizedString
 from pykotor.common.misc import ResRef
 from pykotor.extract.file import FileResource
 from pykotor.resource.formats.gff import GFF, GFFFieldType, GFFList, GFFStruct, bytes_gff, read_gff
+from pykotor.resource.formats.ncs import read_ncs
 from pykotor.resource.type import ResourceType
 
+from src.core.modules.map_studio_pie_nwscript_vm import _function_table
 from src.core.scripting.data_authoring import TalkTableDocument, TwoDADocument, TwoDASnapshot
+from .quest_graph import _resources
 
 
 TABLE_STUDIOS = {
@@ -338,6 +341,47 @@ def _asset_name(root: GFFStruct, kind: ResourceType, localize: Callable[[Localiz
     return " ".join(value for key in keys if root.exists(key) and (value := localize(root[key])))
 
 
+@dataclass(frozen=True)
+class PlanetScriptHit:
+    planet: int | None
+    operation: str
+    script: str
+    module: str
+    archive: str
+
+
+def planet_script_hits(manager, game: str) -> tuple[PlanetScriptHit, ...]:
+    """Find authored unlock calls in module archives, including compiled subroutines."""
+    names = {"SetPlanetAvailable", "SetPlanetSelectable"}
+    routines = {i: function.name for i, function in enumerate(_function_table(game)) if function.name in names}
+    markers = [b"\x05\x00" + i.to_bytes(2, "big") for i in routines]
+    hits = set()
+    for resource, payload in _resources(manager, game, None, module_scripts_only=True):
+        if not payload or not any(marker in payload for marker in markers):
+            continue
+        archive = Path(resource.location).name
+        try:
+            instructions = read_ncs(payload).instructions
+        except (OSError, ValueError, IndexError, KeyError):
+            hits.add(PlanetScriptHit(None, "Unreadable planet call", resource.file, resource.module, archive))
+            continue
+        destinations = {id(op.jump) for op in instructions if op.jump is not None}
+        for i, op in enumerate(instructions):
+            if op.ins_type.name != "ACTION" or op.args[0] not in routines:
+                continue
+            operation = routines[op.args[0]]
+            args = instructions[max(0, i - 2):i]
+            if (len(args) == 2 and all(arg.ins_type.name == "CONSTI" for arg in args)
+                    and id(args[1]) not in destinations and id(op) not in destinations):
+                enabled, planet = (arg.args[0] for arg in args)
+                if enabled:
+                    hits.add(PlanetScriptHit(planet, operation, resource.file, resource.module, archive))
+            else:
+                hits.add(PlanetScriptHit(None, operation, resource.file, resource.module, archive))
+    return tuple(sorted(hits, key=lambda hit: (hit.module, hit.script, hit.archive, hit.operation,
+                                               hit.planet if hit.planet is not None else -1)))
+
+
 class RulesData:
     """One target game's indexed resources and independent undo histories."""
 
@@ -357,6 +401,12 @@ class RulesData:
         self._blueprints: dict[ResourceType, tuple[RuleRow, ...]] = {}
         self._items: dict[AssetRef, tuple[str, int]] = {}
         self._choice_cache: dict[str, Choices] = {}
+        self._planet_scripts: tuple[PlanetScriptHit, ...] | None = None
+
+    def planet_scripts(self, planet: int | None) -> tuple[PlanetScriptHit, ...]:
+        if self._planet_scripts is None:
+            self._planet_scripts = planet_script_hits(self.manager, self.game)
+        return tuple(hit for hit in self._planet_scripts if hit.planet == planet)
 
     def get(self, name: str, kind: ResourceType) -> bytes | None:
         getter = getattr(self.manager, "get_strict", self.manager.get)

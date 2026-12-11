@@ -649,3 +649,35 @@ Repo-wide convention:
 
 Audit scripts in section 7 return `0` on completion regardless of numerical
 result — the proof is in the JSONL output, not the exit code.
+
+---
+
+## 13. `python scripts/ghost.py` (Ghost Studio from the command line)
+
+One entry point for every KotorMCP tool, plus short Map Studio commands. The `map` verbs call the
+same MCP tools an agent uses (`ghoststudio_map_*`), so the CLI, MCP clients and scripts share one path.
+
+| Command | What it does |
+|---|---|
+| `tools [words]` | List MCP tools whose name or summary has all the words. |
+| `call <tool> [json \| @file.json]` | Run any MCP tool with JSON arguments. |
+| `map commands [words]` | The Map Studio commands agents may run (217 today), with parameters. |
+| `map new <level.kmap> <name> [K1\|K2] [room\|hall\|doorway\|terrain\|none]` | New level file, optionally with a starter room or terrain patch. Refuses an existing file. |
+| `map look <level.kmap>` | Rooms, objects, lights, walkmesh and terrain state, and problems. |
+| `map do <level.kmap> <command> [key=value ...]` | Run one command and save. |
+| `map run <level.kmap> <steps.json>` | Run `[{"do": ..., "with": {...}}, ...]` in order, save once. A failed step saves nothing and names the step. |
+| `map build <level.kmap> <folder> [--dry-run] [--overwrite]` | Write the module files (IFO, ARE, GIT, LYT, VIS, PTH, room MDL/MDX/WOK). |
+| `map live [<command> key=value ... \| --step <step> \| --save]` | Drive the Map Studio window open in Ghost Studio (IPC port 7001). Commands land in its Undo history. |
+
+Values are read as JSON when they parse: `position=[1,2,0] radius=4 name=hall`.
+
+Safety: commands that read or write other files (game folder, exports, proofs, imports) are not in
+`map commands`. Every path the CLI writes must be absolute and outside any folder holding a
+`chitin.key`; installing into the game stays a button in Map Studio.
+
+```
+python scripts/ghost.py map new D:/levels/hall.kmap myhall K1 room
+python scripts/ghost.py map do D:/levels/hall.kmap add_authored_room_light room_resref=myhall_room01 name=lamp position=[1,1,2.5]
+python scripts/ghost.py map build D:/levels/hall.kmap D:/levels/out --dry-run
+python scripts/ghost.py map live --step terrain
+```

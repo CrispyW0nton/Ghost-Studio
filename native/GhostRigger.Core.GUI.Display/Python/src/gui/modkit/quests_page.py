@@ -1,4 +1,4 @@
-"""Quests workspace: journal editing, evidence graph and non-executing preview."""
+"""Quests workspace: journal editing, evidence graph and isolated script preview."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ class QuestsPage(QtWidgets.QWidget):
         self._undo, self._redo = [], []
         self._saved = None
         self.sim = None
+        self._sim_pending = None
 
         body, head = ui.page_layout(self, "Quests")
         self.status = ui.label("Open a journal or select a game.", "muted", wrap=True)
@@ -125,13 +126,17 @@ class QuestsPage(QtWidgets.QWidget):
         self.sim_events.setWordWrap(True)
         self.sim_summary = ui.label("Index evidence, then choose a preview stage.", "muted", wrap=True)
         self.sim_globals = ui.label("Globals: none", "mono", wrap=True)
+        self.set_global_button = ui.button("Set global", self._set_global)
+        self.reset_sim_button = ui.button("Reset", self._reset_sim)
+        self.step_button = ui.button("Step selected event", self._step, primary=True,
+                                     tip="Apply the selected event's confirmed changes to the preview.")
+        self.step_button.setEnabled(False)
         return ui.panel(
             ui.label("Preview stage", "heading"), self.sim_stage,
             ui.label("Override a global", "eyebrow"), self.global_name, self.global_value,
-            ui.button_row([ui.button("Set global", self._set_global), ui.button("Reset", self._reset_sim)]),
+            ui.button_row([self.set_global_button, self.reset_sim_button]),
             self.sim_globals, self.sim_summary,
-            ui.button("Step selected event", self._step, primary=True,
-                      tip="Apply a reachable journal write in the preview only."),
+            self.step_button,
             ui.label("REACHABLE LINES AND SCRIPTS", "eyebrow"), self.sim_events,
             title="Quest simulation")
 
@@ -526,15 +531,39 @@ class QuestsPage(QtWidgets.QWidget):
                 self.ctx.toast(str(exc), "warning")
 
     def _update_sim(self):
+        sim = self.sim
+        if self._sim_pending is sim:
+            return
         with QtCore.QSignalBlocker(self.sim_stage):
-            self.sim_stage.setCurrentIndex(self.sim_stage.findData(self.sim.stage))
-        self.sim_globals.setText("Globals: " + (", ".join(f"{k}={v}" for k, v in self.sim.globals.items()) or "none"))
-        self.sim_summary.setText(self.sim.summary())
+            self.sim_stage.setCurrentIndex(self.sim_stage.findData(sim.stage))
+        self.sim_globals.setText("Globals: " + (", ".join(f"{k}={v}" for k, v in sim.globals.items()) or "none"))
         self.sim_events.clear()
-        for event in self.sim.events():
-            item = QtWidgets.QListWidgetItem(f"{event.status} · {event.label}\n{event.detail}")
-            item.setData(QtCore.Qt.ItemDataRole.UserRole, event)
-            self.sim_events.addItem(item)
+        controls = (self.sim_stage, self.set_global_button, self.reset_sim_button, self.step_button)
+        for control in controls:
+            control.setEnabled(False)
+        self.sim_summary.setText("Evaluating preview…")
+        self._sim_pending = sim
+
+        def done(events, summary, error=""):
+            if self._sim_pending is sim:
+                self._sim_pending = None
+            if self.sim is not sim:
+                return
+            self.sim_summary.setText(summary)
+            self.sim_stage.setEnabled(True)
+            self.set_global_button.setEnabled(True)
+            self.reset_sim_button.setEnabled(True)
+            self.step_button.setEnabled(any(event.can_step for event in events))
+            if error:
+                self.ctx.toast(error, "error")
+            for event in events:
+                item = QtWidgets.QListWidgetItem(f"{event.status} · {event.label}\n{event.detail}")
+                item.setData(QtCore.Qt.ItemDataRole.UserRole, event)
+                self.sim_events.addItem(item)
+
+        self.ctx.run_task("Evaluate quest actions", lambda: (sim.events(), sim.summary()),
+                          lambda result: done(*result),
+                          lambda message: done((), "Could not evaluate the preview.", message))
 
     def _save(self):
         if not self.journal or not self._apply():

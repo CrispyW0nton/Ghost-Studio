@@ -2,31 +2,39 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
 
 from PySide6 import QtCore, QtWidgets
+from pykotor.resource.formats.gff import GFF
 from pykotor.resource.type import ResourceType
 
 from src.core.modkit import save_game as sg
+from src.core.modkit.cutscene_player import (
+    Camera, CutscenePlan, append_static_camera, build_cutscene_plan, camera_bundle, dialogue_models,
+)
 from src.core.modkit.dialogue_audit import DialogueLibrary, DialogueSource, audit_dialogue
 from src.core.modkit.dialogue_sim import Conditions, Dialogue, build_route, decompile_conditions
 from src.core.modkit.wave_audio import normalize_audio
 from src.gui.modkit import ui
 from src.gui.modkit.audio_player import AudioPlayer
+from src.gui.modkit.cutscene_stage import CutsceneStage
 from src.gui.modkit.graph_canvas import EdgeSpec, GraphCanvas, NodeSpec
 from src.gui.modkit.timeline_view import Shot, TimelineView
 
 _FIELDS = (
     ("Text", "Text"), ("Speaker", "Speaker tag"), ("Listener", "Listener tag"), ("VO_ResRef", "Voice file"),
-    ("Sound", "Sound file"), ("Delay", "Length override (ms)"), ("CameraAngle", "Camera angle"),
+    ("Sound", "Sound file"), ("Delay", "Minimum length (seconds)"), ("CameraAngle", "Camera angle"),
     ("CameraID", "Camera ID"), ("CameraAnimation", "Camera animation"), ("CamFieldOfView", "Field of view"),
     ("CamVidEffect", "Screen effect"), ("FadeType", "Fade type"), ("FadeDelay", "Fade delay"),
     ("FadeLength", "Fade length"), ("Script", "Script"), ("Script2", "Second script"), ("Quest", "Quest tag"),
     ("QuestEntry", "Quest state"), ("PlotIndex", "Plot index"), ("PlotXPPercentage", "Plot XP share"),
     ("WaitFlags", "Wait flags"), ("NodeUnskippable", "Cannot be skipped"),
 )
-_ANGLES = {0: "Automatic", 1: "Face", 2: "Shoulder", 3: "Wide", 4: "Animated", 5: "Unchanged", 6: "Placed camera"}
+_ANGLES = {0: "Automatic", 1: "Counter shot", 2: "Profile", 3: "Close-up", 4: "Animated / wide",
+           5: "Angle 5", 6: "Placed camera"}
 _GRAPH_LIMIT = 300
+_AUDIO_CACHE_BYTES = 24 * 1024 * 1024
 
 
 class SequencesPage(QtWidgets.QWidget):
@@ -42,6 +50,21 @@ class SequencesPage(QtWidgets.QWidget):
         self.node = ""
         self.edited = False
         self.fields: list[sg.Field] = []
+        self._dialogue_library: DialogueLibrary | None = None
+        self._opening = 0
+        self._plan = CutscenePlan((), ())
+        self._camera_git: GFF | None = None
+        self._camera_module = ""
+        self._camera_area = ""
+        self._new_cameras = {}
+        self._audio_cache: dict[str, bytes | None] = {}
+        self._audio_pending: set[str] = set()
+        self._preview_audio = ""
+        self._playing = ""
+        self._audio_offset = 0
+        self._waiting = ""
+        self._started_at = 0.0
+        self._playback_rate = 1.0
         body, head = ui.page_layout(self, "Sequences")
         self.state = ui.label("Choose a conversation on the left.", "muted")
         head.addWidget(self.state)
@@ -53,8 +76,10 @@ class SequencesPage(QtWidgets.QWidget):
         self.game = QtWidgets.QComboBox()
         self.game.addItems(["K1", "K2"])
         self.game.setCurrentIndex(1)
+        self.game.setObjectName("SequencesGame")
         self.game.currentIndexChanged.connect(lambda _i: self._load_library())
         self.list = QtWidgets.QListWidget()
+        self.list.setObjectName("SequencesConversations")
         self.list.setUniformItemSizes(True)
         self.list.itemSelectionChanged.connect(self._choose)
         left = ui.panel(self.game, ui.search("Search conversations", self._filter), self.list, title="Conversations")
@@ -75,6 +100,7 @@ class SequencesPage(QtWidgets.QWidget):
         row.addWidget(ui.label("Zoom", "muted"))
         row.addWidget(zoom)
         self.timeline = TimelineView()
+        self.timeline.setObjectName("SequencesTimeline")
         self.timeline.shotSelected.connect(self._select)
         self.timeline.scrubbed.connect(self._seek)
         zoom.valueChanged.connect(self.timeline.set_scale)
@@ -91,10 +117,19 @@ class SequencesPage(QtWidgets.QWidget):
         self.checks = ui.table(["Line", "Check", "Detail"])
         self.checks.setColumnWidth(1, 200)
         self.checks.itemSelectionChanged.connect(
-            lambda: self._select(self.checks.item(self.checks.currentRow(), 0).text())
+            lambda: self._select(item.text()) if (item := self.checks.item(self.checks.currentRow(), 0)) else None
         )
+        self.stage = CutsceneStage(ctx)
+        self.stage.changed.connect(self._stage_changed)
+        self.stage.toggleRequested.connect(self._toggle_play)
+        self.stage.stopRequested.connect(lambda: self._seek(0.0))
+        self.stage.seekRequested.connect(self._seek)
+        self.stage.speedChanged.connect(self._update_speed)
+        self.stage.captureRequested.connect(self._capture_camera)
+        self.stage.branchRequested.connect(lambda index: self._pick_branch(index, self._waiting))
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.addTab(route, "Timeline")
+        self.tabs.addTab(self.stage, "Stage")
         self.tabs.addTab(self.canvas, "Graph")
         self.tabs.addTab(self.checks, "Checks")
         self.tabs.currentChanged.connect(lambda _i: self._show_tab())
@@ -103,6 +138,7 @@ class SequencesPage(QtWidgets.QWidget):
         self.title = ui.label("Nothing selected", "heading")
         self.line = ui.label("", wrap=True)
         self.player = AudioPlayer()
+        self.player._player.durationChanged.connect(self._audio_ready, QtCore.Qt.ConnectionType.QueuedConnection)
         self.branches = QtWidgets.QListWidget()
         self.branches.setWordWrap(True)
         self.branches.setMaximumHeight(170)
@@ -116,7 +152,7 @@ class SequencesPage(QtWidgets.QWidget):
         body_.addWidget(self.table, 1)
         body.addWidget(ui.splitter(left, self.tabs, self.inspector, sizes=(280, 900, 400)), 1)
 
-        self._timer = QtCore.QTimer(self, interval=40)
+        self._timer = QtCore.QTimer(self, interval=16)
         self._timer.timeout.connect(self._tick)
         self._clock = QtCore.QElapsedTimer()
         self._refresh_buttons()
@@ -147,7 +183,8 @@ class SequencesPage(QtWidgets.QWidget):
 
         def done(result) -> None:
             self.libraries[game] = result
-            self._fill_list()
+            if self.game.currentText() == game:
+                self._fill_list()
 
         self.ctx.run_task("List conversations", load, done)
 
@@ -182,23 +219,47 @@ class SequencesPage(QtWidgets.QWidget):
 
     def _open(self, source: DialogueSource) -> None:
         library, game = self.library, self.game.currentText()
+        self._opening += 1
+        request = self._opening
 
         def load():
             dialogue = library.dialogue(source)
             scripts = decompile_conditions(dialogue, lambda n: library.resource(source, n, ResourceType.NCS), game)
-            seconds = {}
+            seconds, audio, durations = {}, {}, {}
+            remaining = _AUDIO_CACHE_BYTES
             for key, node in dialogue.nodes.items():
-                data = library.resource(source, node.voice or node.sound, ResourceType.WAV)
-                clip = normalize_audio(data) if data else None
-                if clip and clip.seconds:
-                    seconds[key] = clip.seconds
-            return dialogue, Conditions(scripts), seconds
+                sound = node.voice or node.sound
+                if sound and sound not in durations:
+                    data = library.resource(source, sound, ResourceType.WAV)
+                    clip = normalize_audio(data) if data else None
+                    durations[sound] = clip.seconds if clip else 0.0
+                    if not data or len(data) <= remaining:
+                        audio[sound] = data
+                        remaining -= len(data or b"")
+                if duration := durations.get(sound):
+                    seconds[key] = duration
+            return dialogue, Conditions(scripts), seconds, audio
 
         def done(result) -> None:
+            if request != self._opening or game != self.game.currentText():
+                return
             self._stop()
             self.source = source
-            self.dialogue, self.conditions, self.seconds = result
+            self._dialogue_library = library
+            self.dialogue, self.conditions, self.seconds, self._audio_cache = result
+            self._audio_pending.clear()
+            self._preview_audio = ""
+            self.player.load(None)
             self.choices, self.node, self.edited = {}, "", False
+            self._camera_git = None
+            self._camera_module = self._camera_area = ""
+            self._new_cameras.clear()
+            self.save_button.setText("Save a copy…")
+            self.save_button.setToolTip("Writes a .dlg to a folder you choose")
+            self.timeline.set_time(0.0)
+            matches = tuple(sorted({item.module for item in self.libraries[game][1]
+                                    if item.name == source.name and item.module}))
+            self.stage.set_conversation(library, source, matches, dialogue_models(self.dialogue))
             self._rebuild()
             self._show_tab()
 
@@ -207,28 +268,35 @@ class SequencesPage(QtWidgets.QWidget):
     # -- route -----------------------------------------------------------------
 
     def _rebuild(self) -> None:
+        if self.dialogue is None:
+            return
         self.route = build_route(self.dialogue, self.choices, self.conditions)
-        shots, at = [], 0.0
-        for step in self.route.steps:
-            node, struct = step.node, step.node.struct
-            override = struct.acquire("Delay", -1)
-            spoken = max(1.5, len(node.text) / 16) if node.text else 0.2
-            seconds = override / 1000 if 0 < override < 600_000 else self.seconds.get(node.key, spoken)
-            if node.key.startswith("R"):
-                seconds = min(seconds, 1.5)
-            angle = struct.acquire("CameraAngle", 0)
-            camera = _ANGLES.get(angle, str(angle)) + (f" {struct.acquire('CameraID', -1)}" if angle == 6 else "")
-            animations = [str(a.acquire("Participant", "")) for a in struct.acquire("AnimList", [])]
+        scene = self.stage.scene
+        cameras = self._new_cameras if scene and scene.module == self._camera_module else {}
+        self._plan = build_cutscene_plan(
+            self.dialogue, self.route, self.seconds, scene=scene, dialogue_name=self.source.name,
+            camera_model=self.stage.camera_model, added_cameras=cameras, stunt_actors=self.stage.stunt_actors,
+        )
+        shots = []
+        for shot in self._plan.shots:
+            node = shot.node
+            fields = {name: value for name, _kind, value in node.struct}
+            angle = fields.get("CameraAngle", 0)
+            camera = shot.track.clip.name if shot.track else _ANGLES.get(angle, str(angle))
+            if angle == 6:
+                camera += f" {fields.get('CameraID', -1)}"
+            animations = [anim.name for anim in shot.cues.values()]
+            if not animations:
+                animations = [str(item.get_string("Participant", "")) for item in fields.get("AnimList", ())]
             tracks = {
                 "Camera": camera,
                 "Line": f"{node.speaker}: {node.text}" if node.text else "",
                 "Voice": node.voice or node.sound,
                 "Animation": ", ".join(animations),
                 "Script": ", ".join(node.scripts),
-                "Fade": {1: "Fade in", 2: "Fade out", 3: "Black"}.get(struct.acquire("FadeType", 0), ""),
+                "Fade": {1: "Fade in", 2: "Fade out", 3: "Hold colour"}.get(shot.fade_type, ""),
             }
-            shots.append(Shot(node.key, at, seconds, tracks))
-            at += seconds
+            shots.append(Shot(node.key, shot.start, shot.duration, tracks))
         self.timeline.set_shots(shots)
         self.script.blockSignals(True)
         self.script.clear()
@@ -237,11 +305,13 @@ class SequencesPage(QtWidgets.QWidget):
         self.script.addItem(self.route.end)
         self.script.blockSignals(False)
         self.state.setText(
-            f"{self.source.name}  {len(self.dialogue.nodes)} lines, this route {at:.0f} s" + ("  Edited" if self.edited else "")
+            f"{self.source.name} · {len(self.dialogue.nodes)} lines · {self._plan.duration:.0f} s"
+            + (" · Edited" if self.edited else "")
         )
         if self.node not in self.dialogue.nodes:
             self.node = shots[0].key if shots else ""
         self._show_node()
+        self._display_position(self.timeline.time)
         self._refresh_buttons()
 
     def _refresh_buttons(self) -> None:
@@ -268,7 +338,7 @@ class SequencesPage(QtWidgets.QWidget):
             return
         self.title.setText(f"{node.speaker}  {node.key}")
         self.line.setText(node.text or "(no text)")
-        self.player.load(self.library.resource(self.source, node.voice or node.sound, ResourceType.WAV))
+        self._prepare_audio(node.voice or node.sound)
         step = next((s for s in self.route.steps if s.node.key == node.key), None)
         options = step.branches if step else ()
         for index, branch in enumerate(options):
@@ -285,11 +355,26 @@ class SequencesPage(QtWidgets.QWidget):
         shown = [node.text if f.key == "Text" else sg.localized(f.value) for f in self.fields]
         self.table.load([(f.title, value) for f, value in zip(self.fields, shown)])
 
-    def _pick_branch(self, index: int) -> None:
-        step = next((s for s in self.route.steps if s.node.key == self.node), None)
-        if step is not None and 0 <= index < len(step.branches):
-            self.choices[self.node] = index
-            self._rebuild()
+    def _pick_branch(self, index: int, key: str = "") -> None:
+        key = key or self.node
+        step = next((s for s in self.route.steps if s.node.key == key), None)
+        if step is None or index is None or not 0 <= index < len(step.branches):
+            return
+        if step.branches[index].available is False:
+            self.ctx.toast("That reply is blocked by the preview conditions.", "warning")
+            return
+        waiting = key == self._waiting
+        if waiting:
+            self._waiting = ""
+            self.stage.set_choices([])
+        self.choices[key] = index
+        self._rebuild()
+        if waiting:
+            target = step.branches[index].target
+            next_shot = next((shot for shot in self.timeline.shots if shot.key == target), None)
+            if next_shot:
+                self._display_position(next_shot.start, select=True)
+                self._toggle_play()
 
     # -- playing ---------------------------------------------------------------
 
@@ -297,45 +382,139 @@ class SequencesPage(QtWidgets.QWidget):
         if self._timer.isActive():
             self._stop()
             return
+        if self._waiting or not self.timeline.length:
+            return
         if self.timeline.time >= self.timeline.length:
-            self.timeline.set_time(0.0)
+            self._display_position(0.0)
         self._started_at = self.timeline.time
+        self._playback_rate = self.stage.rate
         self._playing = ""
         self._clock.start()
         self._timer.start()
         self.play_button.setText("Pause")
+        self._display_position(self.timeline.time, select=True)
+        self._play_audio()
 
     def _stop(self) -> None:
         self._timer.stop()
         self.player.stop()
+        self._playing = ""
+        self._audio_offset = 0
+        self._waiting = ""
+        self.stage.set_choices([])
         self.play_button.setText("Play")
+        self.stage.update_transport(self.timeline.time, self.timeline.length, False)
 
     def _seek(self, seconds: float) -> None:
         self._stop()
-        self.timeline.set_time(seconds)
-        self.clock.setText(f"{seconds:.1f} s")
+        self._display_position(seconds, select=True)
 
     def _tick(self) -> None:
-        seconds = self._started_at + self._clock.elapsed() / 1000
-        self.timeline.set_time(min(seconds, self.timeline.length))
-        self.clock.setText(f"{self.timeline.time:.1f} s")
-        shot = self.timeline.shot_at(seconds)
-        if shot is None:
-            self._stop()
-        elif shot.key != self._playing:
-            self._playing = shot.key
-            self.node = shot.key
-            self._show_node()
+        seconds = self._started_at + self._clock.elapsed() / 1000 * self._playback_rate
+        for shot, step in zip(self.timeline.shots, self.route.steps):
+            end = shot.start + shot.seconds
+            if (self.timeline.time < end <= seconds and shot.key.startswith("E") and shot.key not in self.choices):
+                choices = [(i, self.dialogue.nodes[branch.target].text or "(Continue)")
+                           for i, branch in enumerate(step.branches) if branch.available is not False]
+                if len(choices) > 1:
+                    self._stop()
+                    self._waiting = shot.key
+                    self._display_position(end - min(0.001, shot.seconds / 2), select=True)
+                    self.stage.set_choices(choices)
+                    return
+        if seconds >= self.timeline.length:
+            if self.stage.loop.isChecked():
+                self._started_at, seconds = 0.0, 0.0
+                self._clock.restart()
+                self.player.stop()
+                self._playing = ""
+            else:
+                self._stop()
+        self._display_position(seconds, select=True)
+        if self._timer.isActive():
+            self._play_audio()
+
+    def _display_position(self, seconds: float, *, select: bool = False) -> None:
+        seconds = max(0.0, min(seconds, self.timeline.length))
+        self.timeline.set_time(seconds)
+        clock = f"{seconds:.1f} s"
+        if self.clock.text() != clock:
+            self.clock.setText(clock)
+        self.stage.update_transport(seconds, self.timeline.length, self._timer.isActive())
+        frame = self._plan.frame(seconds) if (select or self.stage.isVisible()) else None
+        if select and frame:
+            self._select(frame.shot.node.key)
+        self.stage.present(frame)
+
+    def _update_speed(self) -> None:
+        self._started_at = self.timeline.time
+        self._playback_rate = self.stage.rate
+        self._clock.restart()
+        self.player._player.setPlaybackRate(self._playback_rate)
+
+    def _stage_changed(self) -> None:
+        old = self.timeline.shot_at(self.timeline.time)
+        offset = self.timeline.time - old.start if old else 0.0
+        self._rebuild()
+        if old and (shot := next((s for s in self.timeline.shots if s.key == old.key), None)):
+            self._display_position(shot.start + min(offset, shot.seconds))
+            self._started_at = self.timeline.time
+            self._clock.restart()
+
+    def _prepare_audio(self, sound: str) -> None:
+        if self._preview_audio == sound:
+            return
+        self._preview_audio = sound
+        self.player.load(self._audio_cache.get(sound))
+        if not sound or sound in self._audio_cache or sound in self._audio_pending:
+            return
+        self._audio_pending.add(sound)
+        library, source = self._dialogue_library, self.source
+
+        def loaded(payload: bytes | None) -> None:
+            if source is not self.source:
+                return
+            self._audio_pending.discard(sound)
+            if self._preview_audio == sound:
+                self.player.load(payload)
+                if self._timer.isActive():
+                    self._play_audio()
+
+        self.ctx.run_task("Load voice", lambda: library.resource(source, sound, ResourceType.WAV),
+                          loaded, lambda _message: loaded(None))
+
+    def _play_audio(self) -> None:
+        shot = self.timeline.shot_at(self.timeline.time)
+        if not shot or self._playing == shot.key:
+            return
+        node = self.dialogue.nodes[shot.key]
+        sound = node.voice or node.sound
+        if self._preview_audio != sound or (sound in self._audio_pending and not self.player.clip):
+            return
+        self._playing = shot.key
+        if self.player.clip:
+            self._audio_offset = round((self.timeline.time - shot.start) * 1000)
+            self.player.stop()
+            self.player._player.setPlaybackRate(self._playback_rate)
+            self._audio_ready(self.player._player.duration())
             self.player.play()
+
+    def _audio_ready(self, duration: int) -> None:
+        if self._audio_offset and duration > 0 and self._timer.isActive():
+            offset, self._audio_offset = self._audio_offset, 0
+            self.player._player.setPosition(min(duration, offset))
 
     # -- graph and checks --------------------------------------------------------
 
     def _show_tab(self) -> None:
         if self.dialogue is None:
             return
-        if self.tabs.currentIndex() == 1:
+        if self.tabs.currentWidget() is self.stage:
+            self.stage.ensure_loaded()
+            self._display_position(self.timeline.time)
+        elif self.tabs.currentWidget() is self.canvas:
             self._draw_graph()
-        elif self.tabs.currentIndex() == 2:
+        elif self.tabs.currentWidget() is self.checks:
             self._run_checks()
 
     def _draw_graph(self) -> None:
@@ -368,7 +547,7 @@ class SequencesPage(QtWidgets.QWidget):
         self.canvas.set_legend(f"Green starts, teal speaks, gold is a player choice.{f' {hidden} lines not drawn.' if hidden else ''}")
 
     def _run_checks(self) -> None:
-        library, source, dialogue = self.library, self.source, self.dialogue
+        library, source, dialogue = self._dialogue_library, self.source, self.dialogue
         self.ctx.run_task(
             "Check conversation",
             lambda: audit_dialogue(dialogue, lambda n, k: bool(library.resource(source, n, k)), library.module_context(source)),
@@ -385,23 +564,61 @@ class SequencesPage(QtWidgets.QWidget):
         QtCore.QTimer.singleShot(0, self._reparse)
 
     def _reparse(self) -> None:
-        self.dialogue = self.library.parse(self.dialogue.to_bytes())
+        self.dialogue = self._dialogue_library.parse(self.dialogue.to_bytes())
         self._rebuild()
 
+    def _capture_camera(self, camera: Camera) -> None:
+        scene = self.stage.scene
+        if scene is None or self.node not in self.dialogue.nodes:
+            return
+        if self._camera_git is not None and scene.module != self._camera_module:
+            self.ctx.toast(f"Camera edits for this copy belong to {self._camera_module}.", "warning")
+            return
+        if self._timer.isActive():
+            self._stop()
+        if self._camera_git is None:
+            self._camera_git = deepcopy(scene.git)
+            self._camera_module, self._camera_area = scene.module, scene.area
+        try:
+            placement = append_static_camera(self._camera_git, self.dialogue.nodes[self.node].struct, camera)
+        except (TypeError, ValueError) as exc:
+            self.ctx.toast(str(exc), "error")
+            return
+        self._new_cameras[int(placement.camera_id)] = placement
+        self.edited = True
+        self.save_button.setText("Save camera bundle…")
+        self.save_button.setToolTip("Saves a ZIP containing the dialogue and its area GIT")
+        self._rebuild()
+        self.ctx.toast(f"Added camera {placement.camera_id} to {self.node}. Save the camera bundle to export it.", "success")
+
     def _save(self) -> None:
-        start = self.ctx.saved_dir("Sequences") / f"{self.source.name}.dlg"
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Save conversation", str(start), "Dialogue (*.dlg)")
+        git, dialogue, name, area = self._camera_git, self.dialogue, self.source.name, self._camera_area
+        extension = ".zip" if git is not None else ".dlg"
+        start = self.ctx.saved_dir("Sequences") / f"{name}{extension}"
+        file_filter = "Dialogue and area camera (*.zip)" if git is not None else "Dialogue (*.dlg)"
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Save conversation", str(start), file_filter)
         if not path:
             return
-        folder = Path(path).parent.resolve()
-        if any(root and folder.is_relative_to(root.resolve()) for root in self.ctx.game_dirs().values()):
-            self.ctx.toast("Choose a folder outside the game installation.", "warning")
+        destination = Path(path).resolve()
+        if destination.suffix.casefold() != extension:
+            self.ctx.toast(f"Use a {extension} filename for this copy.", "warning")
+            return
+        inside_game = any(root and destination.is_relative_to(root.resolve()) for root in self.ctx.game_dirs().values())
+        inside_save = any((folder / sg.INFO).is_file() or (folder / sg.ARCHIVE).is_file()
+                          for folder in destination.parents)
+        if inside_game or inside_save:
+            self.ctx.toast("Choose a folder outside game installations and saved games.", "warning")
             return
         try:
-            Path(path).write_bytes(self.dialogue.to_bytes())
+            output = QtCore.QSaveFile(str(destination))
+            payload = camera_bundle(git, dialogue, area, name) if git is not None else dialogue.to_bytes()
+            if not output.open(QtCore.QIODevice.OpenModeFlag.WriteOnly):
+                raise OSError(output.errorString())
+            if output.write(payload) != len(payload) or not output.commit():
+                raise OSError(output.errorString())
         except OSError as exc:
             self.ctx.toast(f"Could not save. {exc}", "error")
             return
         self.edited = False
-        self.ctx.toast(f"Saved {Path(path).name}.", "success")
+        self.ctx.toast(f"Saved {destination.name}.", "success")
         self._rebuild()
