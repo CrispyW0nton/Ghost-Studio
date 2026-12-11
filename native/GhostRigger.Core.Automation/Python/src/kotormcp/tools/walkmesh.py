@@ -85,6 +85,10 @@ def get_tools() -> List[Dict[str, Any]]:
                                    "description": "Accepted findings [[code, x, y, reason], ...]; kept as INFO with their measurement."},
                     "strict": {"type": "boolean", "default": False, "description": "Report findings as BLOCKING instead of WARNING."},
                     "max_issues": {"type": "integer", "default": 100, "description": "Cap on findings returned."},
+                    "override_dirs": {"type": "array", "items": {"type": "string"},
+                                      "description": "Folders laid over the module the way the engine does (Override wins over the "
+                                                     "module; a later folder wins over an earlier one). Use the game's Override and any "
+                                                     "staged fix folders, so rooms / LYT / GIT that live only in Override are checked."},
                 },
             },
         },
@@ -217,6 +221,26 @@ async def handle_jka_walk_readiness(arguments: Dict[str, Any]) -> Dict[str, Any]
         for res in Capsule(module_path):
             resources[(str(res.resname()).lower(), res.restype().extension.lower())] = res.data()
         resref = Path(module_path).stem.lower()
+        overlay: Dict[tuple, Path] = {}
+        for folder in arguments.get("override_dirs") or ():
+            for f in Path(str(folder)).iterdir():
+                if f.is_file() and "." in f.name:
+                    overlay[tuple(f.name.lower().rsplit(".", 1))] = f
+        if overlay:
+            ares = [key[0] for key in resources if key[1] == "are"]
+            area = resref if (resref, "are") in resources or len(ares) != 1 else ares[0]
+            for key in list(resources) + [(area, "lyt"), (area, "vis"), (area, "git")]:
+                if key in overlay:
+                    resources[key] = overlay[key].read_bytes()
+            lyt = resources.get((area, "lyt"), b"").decode("latin1").splitlines()
+            start = next((i for i, line in enumerate(lyt) if line.strip().lower().startswith("roomcount")), None)
+            for line in lyt[start + 1:] if start is not None else ():
+                parts = line.split()
+                if not parts or parts[0].lower() in ("trackcount", "obstaclecount", "doorhookcount", "donelayout"):
+                    break
+                if len(parts) >= 4 and (parts[0].lower(), "wok") in overlay:
+                    resources[(parts[0].lower(), "wok")] = overlay[(parts[0].lower(), "wok")].read_bytes()
+            resref = area
         lyts = [key[0] for key in resources if key[1] == "lyt"]
         if (resref, "lyt") not in resources and len(lyts) == 1:
             resref = lyts[0]
@@ -232,6 +256,7 @@ async def handle_jka_walk_readiness(arguments: Dict[str, Any]) -> Dict[str, Any]
         data["issue_count"] = len(data["issues"])
         data["issues"] = data["issues"][:cap]
         data["module_path"] = str(module_path)
+        data["override_files_used"] = sorted(".".join(k) for k in overlay if k in resources and resources[k] == overlay[k].read_bytes()) if overlay else []
         return {"type": "text", "text": json.dumps(data)}
     except Exception as e:
         return _err(str(e))
