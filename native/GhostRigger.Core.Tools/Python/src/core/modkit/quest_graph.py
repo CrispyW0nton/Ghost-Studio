@@ -229,6 +229,7 @@ class EvidenceIndex:
         self._by_resource: dict[Resource, list[Evidence]] = defaultdict(list)
         self._seen: set[Evidence] = set()
         self._parameter_writes: dict[Resource, list[tuple[str, str]]] = {}
+        self._script_calls: dict[Resource, tuple[str, ...]] = {}
 
     def add(self, event: Evidence) -> None:
         if event in self._seen:
@@ -259,11 +260,22 @@ class EvidenceIndex:
         resource = self.script(context, script)
         return tuple(e for e in self._by_resource.get(resource, ()) if e.tag.casefold() == tag.casefold())
 
+    def called_scripts(self, context: Resource, script: str) -> Iterable[Resource]:
+        pending, seen = [script], set()
+        while pending:
+            source = self.script(context, pending.pop())
+            if source is None or source in seen:
+                continue
+            seen.add(source)
+            yield source
+            pending.extend(self._script_calls.get(source, ()))
+
     def _register(self, resource: Resource) -> None:
         self._sources[(resource.kind, resource.name)].append(resource)
 
 
-def _resources(manager, game: str, extra: Path | None) -> Iterable[tuple[Resource, bytes | None]]:
+def _resources(manager, game: str, extra: Path | None, *, module_scripts_only: bool = False
+               ) -> Iterable[tuple[Resource, bytes | None]]:
     folder = _game_folder(manager, game)
     seen: set[Path] = set()
 
@@ -293,7 +305,7 @@ def _resources(manager, game: str, extra: Path | None) -> Iterable[tuple[Resourc
                 capsule = Capsule(path)
                 for resource in capsule:
                     kind = resource.restype().type_id
-                    if kind not in {_DLG, _NCS}:
+                    if kind not in ({_NCS} if module_scripts_only else {_DLG, _NCS}):
                         continue
                     source = Resource(resource.resname().casefold(), kind, _module(path), str(path.resolve()), "archive")
                     try:
@@ -303,6 +315,10 @@ def _resources(manager, game: str, extra: Path | None) -> Iterable[tuple[Resourc
             except Exception:
                 # Keep a failed archive visible in the index failure count.
                 yield Resource(path.stem, _DLG, _module(path), str(path.resolve()), "archive"), None
+
+    if module_scripts_only:
+        yield from archives(_child(folder, "modules"))
+        return
 
     # Local mod sources are explicit user-selected inputs, not imported into the game.
     if extra:
@@ -345,13 +361,15 @@ def _string_constants(data: bytes) -> set[str]:
 def _script_data(data: bytes, tags: set[str], game: str) -> dict:
     candidates = _string_constants(data) & tags
     journal_action = b"\x05\x00\x01\x6f" in data or b"\x05\x00\x01\x71" in data
-    if not candidates and not journal_action:
+    execute_script = b"\x05\x00\x00\x08" in data
+    if not candidates and not journal_action and not execute_script:
         return {}
     writes, reads, transitions = [], [], []
+    called = set()
     source = ""
     # shortcut: cap individual decompilation work; larger or unsupported programs
     # are shown as candidates and require source review, not assumed execution.
-    if len(data) <= 32_768 and journal_action:
+    if execute_script or (len(data) <= 32_768 and journal_action):
         try:
             from pykotor.resource.formats.ncs import read_ncs
             from src.core.scripting.ncs_decompiler import decompile_ncs_source
@@ -360,6 +378,9 @@ def _script_data(data: bytes, tags: set[str], game: str) -> dict:
             # A literal string and integer pushed directly before ACTION are
             # also exact call evidence when the rest of the script is unsupported.
             for i, op in enumerate(ncs.instructions):
+                if (i and op.ins_type.name == "ACTION" and op.args[0] == 8
+                        and ncs.instructions[i - 1].ins_type.name == "CONSTS"):
+                    called.add(str(ncs.instructions[i - 1].args[0]).casefold())
                 if (i >= 2 and op.ins_type.name == "ACTION" and op.args[0] == 367
                         and op.args[1] in (2, 3)):
                     number, name = ncs.instructions[i - 2:i]
@@ -367,7 +388,7 @@ def _script_data(data: bytes, tags: set[str], game: str) -> dict:
                         tag = str(name.args[0]).casefold()
                         if tag in candidates:
                             writes.append((tag, int(number.args[0])))
-            if len(ncs.instructions) <= 2500:
+            if journal_action and len(ncs.instructions) <= 2500:
                 source = decompile_ncs_source(ncs, game=game)
         except Exception:
             pass
@@ -383,12 +404,26 @@ def _script_data(data: bytes, tags: set[str], game: str) -> dict:
     for tag, previous, target_tag, stage in _GUARD.findall(source):
         if tag.casefold() == target_tag.casefold() and tag.casefold() in candidates:
             transitions.append((tag.casefold(), int(previous), int(stage)))
-    return {"writes": sorted(set(writes)), "reads": reads, "transitions": transitions,
+    return {"writes": sorted(set(writes)), "reads": reads, "transitions": transitions, "called": sorted(called),
             "parameter_writes": _PARAM_WRITE.findall(source),
             "candidates": sorted(candidates - found)}
 
 
-def _dialogue_data(data: bytes) -> dict:
+def dialogue_actions(node, game: str) -> tuple[tuple[str, tuple[int, int, int, int, int, str]], ...]:
+    actions = []
+    for field, suffix, string_suffix in (("Script", "", "A"), ("Script2", "b", "B")):
+        if game == "K1" and field == "Script2":
+            break
+        script = str(node.get(field, "") or "").strip().casefold()
+        if script and script not in {"****", "null"}:
+            numbers = tuple(int(node.get(f"ActionParam{p}{suffix}", 0)) if game == "K2" else 0
+                            for p in range(1, 6))
+            string = str(node.get(f"ActionParamStr{string_suffix}", "") or "") if game == "K2" else ""
+            actions.append((script, (*numbers, string)))
+    return tuple(actions)
+
+
+def _dialogue_data(data: bytes, game: str) -> dict:
     gff = read_gff(data)
     if gff.content != GFFContent.DLG:
         raise ValueError("Expected a DLG resource.")
@@ -399,14 +434,8 @@ def _dialogue_data(data: bytes) -> dict:
             key = f"{prefix}{i}"
             tag = str(node.get("Quest", "") or "").casefold()
             stage = int(node["QuestEntry"]) if tag and "QuestEntry" in node else None
-            actions = []
-            for script_field, suffix, string_suffix in (("Script", "", "A"), ("Script2", "b", "B")):
-                script = str(node.get(script_field, "") or "").casefold()
-                if script and script != "****":
-                    actions.append([script, str(node.get(f"ActionParamStr{string_suffix}", "") or "").casefold(),
-                                    [int(node.get(f"ActionParam{p}{suffix}", 0)) for p in range(1, 6)]])
             outgoing = node.get(links, [])
-            nodes[key] = {"tag": tag, "stage": stage, "scripts": actions,
+            nodes[key] = {"tag": tag, "stage": stage, "scripts": dialogue_actions(node, game),
                           "links": [f"{other}{link.get('Index', -1)}" for link in outgoing],
                           "conditions": _condition_refs(outgoing)}
     return {"nodes": nodes, "starters": _condition_refs(gff.root.get("StartingList", []))}
@@ -421,6 +450,8 @@ def _condition_refs(links) -> list[list[str]]:
 def _record_script(index: EvidenceIndex, resource: Resource, record: dict) -> None:
     if params := record.get("parameter_writes"):
         index._parameter_writes[resource] = params
+    if called := record.get("called"):
+        index._script_calls[resource] = tuple(called)
     for tag, stage in record.get("writes", []):
         index.add(Evidence(tag, stage, "NCS write", resource, f'AddJournalQuestEntry("{tag}", {stage}, …)', writes=True))
     for tag, op, stage in record.get("reads", []):
@@ -439,13 +470,17 @@ def _record_dialogue(index: EvidenceIndex, resource: Resource, record: dict, tag
         if tag in tags and stage is not None:
             index.add(Evidence(tag, stage, "DLG write", resource, f'Quest="{tag}", QuestEntry={stage}', key, True))
             events[tag][key].add(stage)
-        for script, parameter, numbers in node["scripts"]:
+        for script, parameters in node["scripts"]:
+            *numbers, parameter = parameters
+            parameter = parameter.casefold()
             source = index.script(resource, script)
-            for event in index._by_resource.get(source, ()):
-                index.add(Evidence(event.tag, event.stage, "DLG script", resource,
-                                   f"{script}.ncs · {event.detail}", key, event.writes))
-                if event.writes and event.stage is not None:
-                    events[event.tag][key].add(event.stage)
+            for called in index.called_scripts(resource, script):
+                chain = script + ".ncs" if called == source else f"{script}.ncs → {called.file}"
+                for event in index._by_resource.get(called, ()):
+                    index.add(Evidence(event.tag, event.stage, "DLG script", resource,
+                                       f"{chain} · {event.detail}", key, event.writes))
+                    if event.writes and event.stage is not None:
+                        events[event.tag][key].add(event.stage)
             if parameter in tags:
                 writes = index._parameter_writes.get(source, ())
                 for literal, param in writes:
@@ -513,13 +548,13 @@ def scan_index(manager, game: str, tags: Iterable[str], cache_dir: Path, *, extr
                 index.failures += 1
                 continue
             index._register(resource)
-            identity = f"3:{game}:{resource.kind}:{tag_key if resource.kind == _NCS else ''}:{hashlib.sha256(payload).hexdigest()}"
+            identity = f"4:{game}:{resource.kind}:{tag_key if resource.kind == _NCS else ''}:{hashlib.sha256(payload).hexdigest()}"
             hit = db.execute("SELECT result FROM resources WHERE identity=?", (identity,)).fetchone()
             try:
                 if hit:
                     record = json.loads(hit[0])
                 else:
-                    record = _script_data(payload, tags, game) if resource.kind == _NCS else _dialogue_data(payload)
+                    record = _script_data(payload, tags, game) if resource.kind == _NCS else _dialogue_data(payload, game)
                     db.execute("INSERT OR REPLACE INTO resources VALUES (?,?)", (identity, json.dumps(record, separators=(",", ":"))))
                 if resource.kind == _NCS:
                     _record_script(index, resource, record)

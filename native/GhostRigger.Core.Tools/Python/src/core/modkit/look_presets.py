@@ -3,15 +3,52 @@
 from __future__ import annotations
 
 import json
+import math
 import re
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from src.core.rendering.renderer_settings import LookSettings
 
 
-DEFAULT = LookSettings()
-BUILTINS: dict[str, LookSettings] = {
+@dataclass(frozen=True)
+class ViewportLookSettings(LookSettings):
+    reflections_enabled: bool = False
+    reflection_strength: float = 0.45
+    reflection_roughness_limit: float = 0.50
+    reflection_distance: float = 25.0
+
+    @property
+    def post_enabled(self) -> bool:
+        return super().post_enabled or (self.reflections_enabled and self.reflection_strength > 0)
+
+    @classmethod
+    def from_dict(cls, values: object) -> ViewportLookSettings:
+        look = LookSettings.from_dict(values)
+        data = values if isinstance(values, dict) else {}
+        enabled = data.get("reflections_enabled")
+        if isinstance(enabled, str):
+            enabled = enabled.strip().lower() in {"true", "yes", "on", "1"}
+
+        def number(key: str, low: float, high: float) -> float:
+            default = getattr(cls, key)
+            try:
+                value = float(data.get(key, default))
+            except (TypeError, ValueError, OverflowError):
+                return default
+            return min(high, max(low, value)) if math.isfinite(value) else default
+
+        return cls(
+            **look.to_dict(),
+            reflections_enabled=isinstance(enabled, (bool, int)) and enabled == 1,
+            reflection_strength=number("reflection_strength", 0, 1),
+            reflection_roughness_limit=number("reflection_roughness_limit", 0, 1),
+            reflection_distance=number("reflection_distance", 1, 100),
+        )
+
+
+DEFAULT = ViewportLookSettings()
+BUILTINS: dict[str, ViewportLookSettings] = {
     "Retail": DEFAULT,
     "Clear day": replace(DEFAULT, time_enabled=True, time_hours=12, ao_enabled=True,
                          fxaa_enabled=True, grade_enabled=True, contrast=1.06, saturation=1.08),
@@ -39,7 +76,7 @@ BUILTINS: dict[str, LookSettings] = {
 }
 
 
-def load_presets(directory: Path) -> tuple[dict[str, LookSettings], list[str]]:
+def load_presets(directory: Path) -> tuple[dict[str, ViewportLookSettings], list[str]]:
     presets = dict(BUILTINS)
     errors = []
     for path in sorted(directory.glob("*.json"), key=lambda p: p.name.casefold()):
@@ -52,7 +89,7 @@ def load_presets(directory: Path) -> tuple[dict[str, LookSettings], list[str]]:
                 raise ValueError("Invalid look settings")
             if name.casefold() in {key.casefold() for key in presets}:
                 raise ValueError("Duplicate preset name")
-            presets[name] = LookSettings.from_dict(data["look"])
+            presets[name] = ViewportLookSettings.from_dict(data["look"])
         except (OSError, ValueError, TypeError, KeyError) as exc:
             errors.append(f"{path.name}: {exc}")
     return presets, errors

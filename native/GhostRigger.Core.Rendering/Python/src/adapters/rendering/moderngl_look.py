@@ -53,14 +53,135 @@ def preview_sun(hours: float) -> PreviewSun:
                       max(0.0, altitude) ** 0.55 * 1.05, 0.10 + 0.30 * day, sky)
 
 
-_LOOK_FRAG = """
-#version 330
-uniform sampler2D u_scene;
+_LOOK_DEPTH_GLSL = """
 uniform sampler2D u_depth;
 uniform vec2 u_pixel;
 uniform mat4 u_inv_vp;
 uniform vec3 u_eye;
 uniform vec3 u_forward;
+float depthAt(vec2 uv) { return texture(u_depth, uv).r; }
+vec3 worldAt(vec2 uv, float depth) {
+    // Depth is nearest-filtered; reconstruct at the sampled texel center.
+    uv = clamp((floor(uv/u_pixel)+0.5)*u_pixel, 0.5*u_pixel, 1.0-0.5*u_pixel);
+    vec4 h = u_inv_vp * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    return h.xyz / h.w;
+}
+bool inside(vec2 uv) {
+    return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)));
+}
+"""
+
+_REFLECTION_NORMAL_GLSL = """
+vec3 depthEdge(vec2 uv, vec3 p, float direction) {
+    float d = depthAt(uv);
+    if (!inside(uv) || d >= 1.0) return vec3(0.0);
+    return direction * (worldAt(uv, d) - p);
+}
+vec3 shortEdge(vec3 a, vec3 b) {
+    float aa = dot(a,a), bb = dot(b,b);
+    if (aa < 1e-14) return b;
+    if (bb < 1e-14) return a;
+    return aa < bb ? a : b;
+}
+vec3 reflectionNormal(vec2 uv, vec3 p, out float roughness) {
+    vec2 x = vec2(u_pixel.x, 0.0), y = vec2(0.0, u_pixel.y);
+    vec3 a = depthEdge(uv+x, p, 1.0), b = depthEdge(uv-x, p, -1.0);
+    vec3 c = depthEdge(uv+y, p, 1.0), d = depthEdge(uv-y, p, -1.0);
+    vec3 dx = shortEdge(a,b), dy = shortEdge(c,d);
+    vec3 n = cross(dx,dy);
+    float nn = dot(n,n);
+    roughness = 1.0;
+    if (nn < 1e-14) return vec3(0.0);
+    // Normal disagreement estimates geometric roughness from depth alone.
+    vec3 other = cross(a+b-dx, c+d-dy);
+    float oo = dot(other,other);
+    if (oo > 1e-14) roughness = sqrt(clamp(1.0-dot(n,other)*inversesqrt(nn*oo), 0.0, 1.0));
+    n *= inversesqrt(nn);
+    return dot(n, u_eye-p) >= 0.0 ? n : -n;
+}
+"""
+
+_REFLECTION_FRAG = "#version 330\n" + _LOOK_DEPTH_GLSL + _REFLECTION_NORMAL_GLSL + """
+uniform sampler2D u_scene;
+uniform mat4 u_vp;
+uniform float u_strength;
+uniform float u_roughness_limit;
+uniform float u_distance;
+in vec2 v_uv;
+out vec4 fragColor;
+
+float edgeFade(vec2 uv) {
+    vec2 edge = min(uv, 1.0-uv);
+    return smoothstep(0.0, 0.08, min(edge.x,edge.y));
+}
+bool projectRay(vec3 p, out vec2 uv) {
+    vec4 clip = u_vp * vec4(p, 1.0);
+    if (clip.w <= 0.0 || abs(clip.z) >= clip.w) return false;
+    uv = clip.xy / clip.w * 0.5 + 0.5;
+    return inside(uv);
+}
+float depthGap(vec2 uv, vec3 ray) {
+    float depth = depthAt(uv);
+    if (depth >= 1.0) return -u_distance;
+    return dot(ray-worldAt(uv, depth), u_forward);
+}
+void main() {
+    fragColor = vec4(0.0);
+    float depth = depthAt(v_uv);
+    if (depth >= 1.0) return;
+    vec3 p = worldAt(v_uv, depth);
+    float roughness;
+    vec3 n = reflectionNormal(v_uv, p, roughness);
+    float facing = smoothstep(0.55, 0.75, n.z);
+    float roughFade = 1.0-smoothstep(u_roughness_limit, u_roughness_limit+0.08, roughness);
+    if (facing * roughFade <= 0.0) return;
+
+    vec3 fromEye = p-u_eye;
+    vec3 incident = normalize(fromEye);
+    vec3 ray = reflect(incident, n);
+    vec3 origin = p + n*0.035;
+    float front = 0.0;
+    for (int i=1; i<=36; ++i) {
+        float t = float(i)/36.0;
+        float distance = u_distance * mix(t, t*t, 0.85);
+        vec3 point = origin + ray*distance;
+        vec2 uv;
+        if (!projectRay(point, uv)) break;
+        vec2 pixelDistance = abs(uv-v_uv)/u_pixel;
+        if (max(pixelDistance.x,pixelDistance.y) < 2.0) continue;
+        if (depthGap(uv,point) < 0.0) {
+            front = distance;
+            continue;
+        }
+        if (front <= 0.0) continue;
+
+        float back = distance;
+        for (int j=0; j<5; ++j) {
+            float mid = (front+back)*0.5;
+            vec2 sampleUv;
+            vec3 samplePoint = origin + ray*mid;
+            if (!projectRay(samplePoint,sampleUv) || depthGap(sampleUv,samplePoint) < 0.0) {
+                front = mid;
+            } else {
+                back = mid;
+                uv = sampleUv;
+            }
+        }
+        float thickness = clamp(0.035 + dot(point-u_eye,u_forward)*0.004, 0.04, 0.25);
+        if (depthGap(uv, origin+ray*back) <= thickness) {
+            float fresnel = mix(0.35, 1.0, pow(1.0-clamp(dot(-incident,n),0.0,1.0), 3.0));
+            float alpha = u_strength * facing * roughFade * fresnel *
+                          edgeFade(v_uv) * edgeFade(uv) * (1.0-smoothstep(0.65,1.0,t));
+            fragColor = vec4(texture(u_scene, uv).rgb * alpha, alpha);
+            return;
+        }
+        front = 0.0;
+    }
+}
+"""
+
+_LOOK_HEADER = "#version 330\n" + _LOOK_DEPTH_GLSL + """
+uniform sampler2D u_scene;
 uniform float u_proj_y;
 uniform bool u_ao;
 uniform float u_ao_strength;
@@ -87,20 +208,12 @@ uniform vec3 u_sun_screen;
 uniform vec3 u_sun_color;
 in vec2 v_uv;
 out vec4 fragColor;
+"""
 
+_LOOK_COMPOSITE = """
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-float depthAt(vec2 uv) { return texture(u_depth, uv).r; }
-vec3 worldAt(vec2 uv, float depth) {
-    // Depth is nearest-filtered; reconstruct at the sampled texel center.
-    uv = clamp((floor(uv/u_pixel)+0.5)*u_pixel, 0.5*u_pixel, 1.0-0.5*u_pixel);
-    vec4 h = u_inv_vp * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-    return h.xyz / h.w;
-}
 vec3 deltaAt(vec2 uv, vec3 p) {
     return worldAt(uv, depthAt(uv)) - p;
-}
-bool inside(vec2 uv) {
-    return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)));
 }
 
 vec3 fxaa(vec2 uv, vec3 center) {
@@ -178,6 +291,14 @@ void main() {
     vec4 source = texture(u_scene, v_uv);
     vec3 c = source.rgb;
     if (u_fxaa) c = fxaa(v_uv, c);
+#ifdef REFLECTIONS
+    vec4 reflection = texture(u_reflections, v_uv);
+    if (reflection.a > 0.0) {
+        float depth = depthAt(v_uv), roughness;
+        if (depth < 1.0 && reflectionNormal(v_uv, worldAt(v_uv,depth), roughness).z > 0.55)
+            c = c*(1.0-reflection.a) + reflection.rgb;
+    }
+#endif
     if (u_ao || u_fog) {
         float depth = depthAt(v_uv);
         if (depth < 1.0) {
@@ -201,6 +322,12 @@ void main() {
 }
 """
 
+_LOOK_FRAG = _LOOK_HEADER + _LOOK_COMPOSITE
+_LOOK_WITH_REFLECTIONS = (
+    _LOOK_HEADER + "#define REFLECTIONS\nuniform sampler2D u_reflections;\n"
+    + _REFLECTION_NORMAL_GLSL + _LOOK_COMPOSITE
+)
+
 
 class ModernGLLookPass:
     """Lazily allocate a sampleable scene/depth target and a separate output."""
@@ -208,28 +335,36 @@ class ModernGLLookPass:
     def __init__(self) -> None:
         self.program = self.vao = None
         self.scene = self.color = self.depth = self.output = self.result = None
+        self.reflection_program = self.reflection_vao = None
+        self.composite_program = self.composite_vao = None
+        self.reflections = self.reflection_target = None
         self.size = (0, 0)
         self.failed = False
+        self.reflections_failed = False
 
-    def _release_targets(self) -> None:
-        for resource in (self.scene, self.output, self.color, self.depth, self.result):
+    @staticmethod
+    def _release_resources(*resources) -> None:
+        for resource in resources:
             if resource is not None:
                 try:
                     resource.release()
                 except Exception:
-                    log.debug("Look target release failed", exc_info=True)
+                    log.debug("Look resource release failed", exc_info=True)
+
+    def _release_targets(self) -> None:
+        self._release_resources(self.scene, self.output, self.color, self.depth, self.result,
+                                self.reflection_target, self.reflections)
         self.scene = self.color = self.depth = self.output = self.result = None
+        self.reflection_target = self.reflections = None
         self.size = (0, 0)
 
     def release(self) -> None:
         self._release_targets()
-        for resource in (self.vao, self.program):
-            if resource is not None:
-                try:
-                    resource.release()
-                except Exception:
-                    log.debug("Look shader release failed", exc_info=True)
+        self._release_resources(self.vao, self.program, self.reflection_vao, self.reflection_program,
+                                self.composite_vao, self.composite_program)
         self.program = self.vao = None
+        self.reflection_program = self.reflection_vao = None
+        self.composite_program = self.composite_vao = None
 
     def prepare(self, ctx, width: int, height: int):
         if self.failed:
@@ -258,6 +393,44 @@ class ModernGLLookPass:
             self.release()
             return None
 
+    def _trace_reflections(self, ctx, look, vp, inv_vp, eye, forward) -> bool:
+        if self.reflections_failed:
+            return False
+        try:
+            if self.reflection_program is None:
+                self.reflection_program = ctx.program(vertex_shader=_FULLSCREEN_VERT, fragment_shader=_REFLECTION_FRAG)
+                self.reflection_vao = ctx.vertex_array(self.reflection_program, [])
+                self.composite_program = ctx.program(vertex_shader=_FULLSCREEN_VERT, fragment_shader=_LOOK_WITH_REFLECTIONS)
+                self.composite_vao = ctx.vertex_array(self.composite_program, [])
+            if self.reflection_target is None:
+                size = tuple((n+1)//2 for n in self.size)
+                self.reflections = ctx.texture(size, 4)
+                self.reflections.repeat_x = self.reflections.repeat_y = False
+                self.reflections.filter = (moderngl.LINEAR, moderngl.LINEAR)
+                self.reflection_target = ctx.framebuffer(color_attachments=[self.reflections])
+
+            self.reflection_target.use()
+            ctx.viewport = (0, 0, *self.reflections.size)
+            program = self.reflection_program
+            program["u_vp"].write(_mat4_tobytes(vp))
+            program["u_inv_vp"].write(_mat4_tobytes(inv_vp))
+            values = {
+                "u_scene": 0, "u_depth": 1, "u_pixel": (1/self.size[0], 1/self.size[1]),
+                "u_eye": tuple(eye), "u_forward": tuple(forward),
+                "u_strength": look.reflection_strength, "u_roughness_limit": look.reflection_roughness_limit,
+                "u_distance": look.reflection_distance,
+            }
+            for name, value in values.items():
+                program[name].value = value
+            self.reflection_vao.render(mode=moderngl.TRIANGLES, vertices=3)
+            return True
+        except Exception:
+            log.warning("Screen-space reflections failed; using the original look pass", exc_info=True)
+            self.reflections_failed = True
+            self._release_resources(self.reflection_target, self.reflections)
+            self.reflection_target = self.reflections = None
+            return False
+
     def apply(self, ctx, blend_submission, look: LookSettings, proj, view, eye, target, sun: PreviewSun | None):
         """Render after bloom, before readback. The scene/depth remain untouched."""
         if self.failed or self.output is None:
@@ -275,14 +448,20 @@ class ModernGLLookPass:
                 visible = max(0.0, 1.0-max(abs(xy[0]-0.5), abs(xy[1]-0.5))*1.6)
                 screen = (*map(float, xy), visible * (min(1.0, sun.intensity) if sun is not None else 1.0))
 
-            self.output.use()
-            ctx.viewport = (0, 0, *self.size)
             ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE)
             blend_submission.apply(ctx, enabled=False)
             ctx.wireframe = False
             self.color.use(location=0)
             self.depth.use(location=1)
-            self.program["u_inv_vp"].write(_mat4_tobytes(inv_vp))
+            program, vao = self.program, self.vao
+            if getattr(look, "reflections_enabled", False) and look.reflection_strength > 0:
+                if self._trace_reflections(ctx, look, vp, inv_vp, eye, forward):
+                    program, vao = self.composite_program, self.composite_vao
+                    self.reflections.use(location=2)
+                    program["u_reflections"].value = 2
+            self.output.use()
+            ctx.viewport = (0, 0, *self.size)
+            program["u_inv_vp"].write(_mat4_tobytes(inv_vp))
             values = {
                 "u_scene": 0, "u_depth": 1, "u_pixel": (1/self.size[0], 1/self.size[1]),
                 "u_eye": tuple(eye), "u_forward": tuple(forward), "u_proj_y": float(proj[1, 1]),
@@ -298,8 +477,8 @@ class ModernGLLookPass:
                 "u_sun_screen": screen, "u_sun_color": sun.color if sun is not None else (1.0, 0.94, 0.82),
             }
             for name, value in values.items():
-                self.program[name].value = value
-            self.vao.render(mode=moderngl.TRIANGLES, vertices=3)
+                program[name].value = value
+            vao.render(mode=moderngl.TRIANGLES, vertices=3)
             return self.output
         except Exception:
             log.warning("Look post-processing failed; displaying the scene", exc_info=True)

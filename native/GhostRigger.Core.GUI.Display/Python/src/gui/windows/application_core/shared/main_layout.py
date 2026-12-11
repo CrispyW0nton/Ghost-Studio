@@ -257,7 +257,16 @@ class MainWindowLayoutMixin:
         self._stack_content_browser_under_scene()
 
         self.viewport = QtMainViewportWidget(self)
-        self.viewport.set_renderer_settings(RendererSettings.from_settings(self.settings_data))
+        renderer_settings = RendererSettings.from_settings(self.settings_data)
+        saved_look = (self.settings_data.get("renderer") or {}).get("look")
+        if isinstance(saved_look, dict) and saved_look.get("reflections_enabled"):
+            # The base settings class has no reflection fields; keep the saved reflections from the first frame.
+            from dataclasses import replace
+
+            from src.core.modkit.look_presets import ViewportLookSettings
+
+            renderer_settings = replace(renderer_settings, look=ViewportLookSettings.from_dict(saved_look))
+        self.viewport.set_renderer_settings(renderer_settings)
         self.viewport.set_navigation_profile(
             self.settings_data.get("viewport_navigation_profile", DEFAULT_VIEWPORT_NAVIGATION_PROFILE)
         )

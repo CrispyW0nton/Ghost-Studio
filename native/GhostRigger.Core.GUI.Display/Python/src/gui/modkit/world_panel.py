@@ -102,19 +102,37 @@ class WorldBuildingPanel(QtWidgets.QWidget):
         self.path_spacing = self._spin(.05, 100, 2, " m")
         self.texture = QtWidgets.QLineEdit("LDA_flr01")
         self.texture.setToolTip("Diffuse texture resref. Choose an existing texture in the target game.")
-        self.river = QtWidgets.QCheckBox("River (visual ribbon)")
-        self.river.toggled.connect(lambda checked: self.texture.setText(
-            ("kor_water01" if self.window.project.game == "K2" else "lko_water01") if checked else "lda_flr01"))
-        self.river.setToolTip("Select the game's water texture. The underlying terrain and walkmesh stay unchanged.")
+        self.river = QtWidgets.QCheckBox("River")
+        self.river.setObjectName("worldSplineRiver")
+        self.river.setToolTip("Create a water ribbon and carve a bed in an authored terrain patch beneath it.")
+        self.river_depth = self._spin(.05, 25, .5, " m")
+        self.river_depth.setObjectName("worldSplineRiverDepth")
+        self.river_depth.setToolTip("Bed depth below the path's Z elevation.")
+        self.bank_slope = self._spin(1, 89, 45, "°")
+        self.bank_slope.setObjectName("worldSplineBankSlope")
+        self.bank_slope.setToolTip("Bank angle from horizontal. Shallow banks need a wider river.")
+        self.flatten_road = QtWidgets.QCheckBox("Flatten terrain along path")
+        self.flatten_road.setObjectName("worldSplineFlattenRoad")
+        self.flatten_road.setToolTip("Grade terrain beneath the road to the spline's Z elevation across its width.")
+        river_options = self._form(("Bed depth", self.river_depth), ("Bank slope", self.bank_slope))
+        river_options.hide()
+        def set_river(checked: bool) -> None:
+            self.texture.setText(
+                ("kor_water01" if self.window.project.game == "K2" else "lko_water01") if checked else "lda_flr01"
+            )
+            river_options.setVisible(checked)
+            self.flatten_road.setVisible(not checked)
+        self.river.toggled.connect(set_river)
         spline = ui.panel(
             ui.button_row([ui.button("Add points on surface", lambda: self._arm("path"), primary=True),
                            ui.button("Remove point", self._remove_point),
                            ui.button("Clear path", self._clear_points)]),
             self.points, self._form(("Ribbon width", self.width), ("Texture", self.texture),
                                     ("Prop spacing", self.path_spacing), ("", self.river)),
+            river_options, self.flatten_road,
             ui.button_row([ui.button("Create ribbon", self._ribbon),
                            ui.button("Repeat prefab", self._repeat)]),
-            ui.label("Edit XYZ cells before generating. A ribbon is a decorative room mesh; it does not replace terrain collision.", "muted", wrap=True),
+            ui.label("Edit XYZ cells to set the path and grade. Terrain changes require an authored heightfield.", "muted", wrap=True),
         )
         spline.layout().setStretch(1, 1)
         spline.layout().setStretch(spline.layout().count() - 1, 0)
@@ -341,6 +359,8 @@ class WorldBuildingPanel(QtWidgets.QWidget):
             return
         try:
             controller, project = self.controller, self._project()
+            if getattr(controller, "_terrain_sculpt_session", None) is not None:
+                raise ValueError("Finish the active terrain stroke first.")
             token = controller._map_studio_authored_state_token()
         except Exception as exc:
             self._error(exc)
@@ -352,6 +372,9 @@ class WorldBuildingPanel(QtWidgets.QWidget):
             self._error(message)
         def done(updated):
             self._busy = False
+            if getattr(controller, "_terrain_sculpt_session", None) is not None:
+                self._status("A terrain stroke started while computing. Finish it and try the edit again.")
+                return
             if controller._map_studio_authored_state_token() != token:
                 self._status("Map changed while computing; discarded the stale result.")
                 return
@@ -368,7 +391,11 @@ class WorldBuildingPanel(QtWidgets.QWidget):
                     controller.project.extra_sections["authored_module"] = authored_project_to_kmap_payload(updated)
                     controller.project.dirty = True
                 else:
+                    source = controller.project.extra_sections.get("authored_module") or {}
                     controller._store_authored_project(updated)
+                    if updated.placements is project.placements and "placements" in source:
+                        # Geometry edits leave encoded placement fields and bearings intact.
+                        controller.project.extra_sections["authored_module"]["placements"] = source["placements"]
                 controller._record_map_studio_command(action_key="map_studio.world_building", label=label, before=before,
                                                       stale_outputs=outputs, summary=label)
             except Exception as exc:
@@ -464,7 +491,13 @@ class WorldBuildingPanel(QtWidgets.QWidget):
         from src.core.modkit import world_building as wb
         try:
             path, width, texture, river = self._path(), self.width.value(), self.texture.text().strip(), self.river.isChecked()
-            self._submit("Create spline ribbon", lambda p: wb.ribbon(p, path, width, texture, river=river))
+            depth = self.river_depth.value() if river else None
+            slope, flatten = self.bank_slope.value(), not river and self.flatten_road.isChecked()
+            label = "Create river and carve terrain" if river else (
+                "Create road and flatten terrain" if flatten else "Create road ribbon"
+            )
+            self._submit(label, lambda p: wb.ribbon(p, path, width, texture, river=river,
+                                                    carve_depth=depth, bank_slope=slope, flatten_terrain=flatten))
         except Exception as exc:
             self._error(exc)
 

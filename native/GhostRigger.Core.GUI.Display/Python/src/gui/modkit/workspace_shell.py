@@ -23,12 +23,14 @@ class Workspace(NamedTuple):
 
 WORKSPACES = (
     Workspace("scene", "Scene", "Models, lights, cameras and materials in the 3D view"),
+    Workspace("uv", "UVs", "Unwrap, edit, check and pack model UVs", "uv_page:UvPage"),
     Workspace("sequences", "Sequences", "Dialogue and cutscenes on a timeline", "sequences_page:SequencesPage"),
     Workspace("quests", "Quests", "Quest graph, simulator and journal", "quests_page:QuestsPage"),
     Workspace("rules", "Rules", "Powers, feats, items, shops, galaxy map and sound", "rules_page:RulesPage"),
     Workspace("resources", "Resources", "Find, preview and edit any game resource", "resources_page:ResourcesPage"),
     Workspace("saves", "Saves", "Inspect, edit and compare save games", "saves_page:SavesPage"),
     Workspace("mods", "Mods", "Mod profiles and module backups", "mods_page:ModsPage"),
+    Workspace("graphics", "Graphics", "Better in-game graphics for KOTOR I and II, with an undo", "graphics_page:GraphicsPage"),
     Workspace("build", "Build", "Check, compare, checkpoint and package a mod", "build_page:BuildPage"),
     Workspace("journal", "Journal", "Notes for this project", "journal_page:JournalPage"),
     Workspace("hotkeys", "Hotkeys", "Change keyboard shortcuts", "hotkeys_page:HotkeysPage"),

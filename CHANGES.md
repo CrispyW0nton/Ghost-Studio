@@ -1,5 +1,40 @@
 # Changes
 
+## 2026-12-11 - UV editor, in-game graphics, 3D cutscenes and quest scripts
+
+- Owner: CrispyW0nton.
+- UVs workspace: open the Scene model or any game model by name, edit either UV channel, cut and sew seams, project,
+  unwrap and pack with xatlas, check stretch and overlaps, undo, export a layout PNG and apply to the model. Seam
+  splits copy skin weights; UV-only edits keep vertex order. Agents use `run_uv_command` in `core/modkit/uv_tools.py`.
+- Graphics workspace and `native/KotorGraphics`: GhostStudio's own 32-bit `opengl32.dll` adds a screen-space effects
+  pass to KOTOR I and II (presets, live INI, F11 before/after). Install backs up any existing OpenGL DLL and refuses a
+  foreign one unless replacement is confirmed; Remove restores its bytes. Every effect starts off. The build matched
+  all 368 Windows OpenGL exports, and its hidden test changed 218,992 scene pixels and no HUD pixels.
+- Sequences gained a 3D Stage: scrub and play a dialogue with its cameras, subtitles and reply choices, and place a
+  camera from the view. The camera exports as a DLG plus area GIT.
+- Quests: attached dialogue scripts run in the NWScript sandbox, so globals and journal stages follow the conversation.
+  Rules lists the module, archive and script behind every galaxy-map unlock. Saves accept a loose `pifo.ifo`.
+- Look panel: screen-space reflections (off by default, half resolution), loaded at startup. World building: rivers
+  carve terrain and roads can flatten it, as one undo step.
+- Verified offscreen by each card on retail data (KOTOR II 001ebo1, n_darthmalak, 101per; KOTOR I end_m01aa and saves).
+  Not verified: the graphics DLL inside a running game, and the test suite.
+
+## 2026-12-11 - Simpler Map Studio, and Map Studio for agents
+
+- Owner: CrispyW0nton.
+- Map Studio has one bar of steps (Rooms, Model, Terrain, Paint, Objects, Light, Sky, Walkmesh, Scripts, Export) and one
+  panel on the left with only the current step's tools. Outliner sits above Properties on the right. The tool belt,
+  icon shelf, placement table and spatial plan moved to More and the View menu. An empty level offers four ways to
+  start. The Model step lists every modelling tool by name, grouped by what it does.
+- Agents and scripts can run the same 217 Map Studio commands without the window (`src/core/modules/map_agent.py`),
+  through six MCP tools (`ghoststudio_map_commands/new/look/run/build/live`) and `python scripts/ghost.py`. `live`
+  drives the open editor and its changes can be undone there. Paths outside the level file stay with the editor,
+  and nothing writes inside a game folder.
+- Moving the step panel used to tabify it with World building; inside the app that deleted Map Studio's View menu,
+  so World building now opens below the step panel instead.
+- Verified offscreen in the app on real data: every step opens, a starter room builds, an MCP-style request adds a
+  light to the open level, and the CLI makes, edits and dry-run builds a level. Not verified: the test suite.
+
 ## 2026-12-11 - Workspace tabs, dark theme and mod-finishing tools
 
 - Owner: CrispyW0nton.

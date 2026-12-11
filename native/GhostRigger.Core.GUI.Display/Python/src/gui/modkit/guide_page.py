@@ -46,6 +46,20 @@ TOPICS = (
         "Open Map Studio",
     ),
     Topic(
+        "Fix or redo a model's UVs",
+        "UVs opens the model in the Scene or any game model by name. Cut and sew seams, unwrap, straighten, pack "
+        "and check stretch and overlaps, then apply the result to the model or export a layout picture.",
+        "uv",
+        "Open UVs",
+    ),
+    Topic(
+        "Make the games look better",
+        "Graphics installs GhostStudio's own OpenGL add-on into KOTOR I or II, with presets. It backs up whatever "
+        "OpenGL file was there, and Remove puts it back. Close the game first.",
+        "graphics",
+        "Open Graphics",
+    ),
+    Topic(
         "Change a retail area",
         "The Module Editor opens a stock MOD or RIM and saves your changes as a new MOD.",
         "stock_module_editor_action",

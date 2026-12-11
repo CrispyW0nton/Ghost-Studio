@@ -118,6 +118,16 @@ class RulesPage(QtWidgets.QWidget):
         self.fields.setColumnWidth(0, 160)
         self.fields.setColumnWidth(1, 210)
         inspector.body.addWidget(self.fields, 1)
+        self.planet_sources = ui.table(("Module and archive", "Script", "Call"))
+        self.planet_sources.setObjectName("PlanetUnlockScripts")
+        self.planet_sources.setToolTip("Module scripts that make this planet available or selectable.")
+        self.planet_sources.setColumnWidth(0, 195)
+        self.planet_sources.setColumnWidth(1, 175)
+        self.planet_heading = ui.label("SCRIPT UNLOCKS", "eyebrow")
+        inspector.body.addWidget(self.planet_heading)
+        inspector.body.addWidget(self.planet_sources, 1)
+        self.planet_heading.hide()
+        self.planet_sources.hide()
         self.choose = ui.button("Choose value…", self._choose_value, tip="Search the valid choices for the selected field")
         self.batch = QtWidgets.QCheckBox("Apply field to all selected rows")
         self.batch.setToolTip("Apply the next field edit to the selected rows of the current table")
@@ -196,6 +206,8 @@ class RulesPage(QtWidgets.QWidget):
         self.icon.clear()
         self.player.load(None)
         self.audio_info.setText("Select a sound to inspect and play it.")
+        self.planet_heading.hide()
+        self.planet_sources.hide()
         self._buttons()
 
     def _switch(self, *_):
@@ -334,28 +346,41 @@ class RulesPage(QtWidgets.QWidget):
         source = self.source.currentData()
 
         def work():
+            planet_sources = None
             if source:
                 doc = data.table(source[0])
                 groups = (rd.FieldGroup("Settings", data.table_fields(doc, key, focus)),)
                 progression = data.progression(key) if source[0] == "classes" else ()
+                if source[0] == "planetary":
+                    planet_sources = data.planet_scripts(key), data.planet_scripts(None)
             elif studio in rd.BLUEPRINT_STUDIOS:
                 doc = data.gff(key)
                 groups, progression = data.blueprint_fields(doc), ()
             elif studio == "Sound browser":
-                return None, (), (), None, library.sound_bytes(key)
+                return None, (), (), None, library.sound_bytes(key), None
             else:
                 doc = data.gff(key)
                 groups, progression = library.module_fields(doc, studio), ()
-            return doc, groups, progression, data.icon_data(record.icon), None
+            return doc, groups, progression, data.icon_data(record.icon), None, planet_sources
 
         def done(result):
-            self.doc, groups, self._progression, icon, self.sound = result
+            self.doc, groups, self._progression, icon, self.sound, planet_sources = result
             if icon:
                 pixmap = QtGui.QPixmap()
                 if pixmap.loadFromData(icon):
                     self.icon.setPixmap(pixmap)
                     item.setIcon(QtGui.QIcon(pixmap))
             self._set_groups(groups)
+            if planet_sources is not None:
+                hits, unresolved = planet_sources
+                rows = [(f"{hit.module} · {hit.archive}", hit.script, hit.operation) for hit in hits]
+                if not rows:
+                    rows.append(("No confirmed module calls", "", ""))
+                rows.extend((f"{hit.module} · {hit.archive}", hit.script, f"{hit.operation} · dynamic arguments")
+                            for hit in unresolved)
+                ui.fill_table(self.planet_sources, rows)
+                self.planet_heading.show()
+                self.planet_sources.show()
             if self.sound is not None and not self.player.load(self.sound):
                 self.status.setText(f"{record.detail} · Unsupported audio format")
                 self.audio_info.setText(f"Source: {record.detail}\n\nThis resource could not be decoded.")
