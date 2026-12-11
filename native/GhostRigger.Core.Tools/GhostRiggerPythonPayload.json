@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Tools",
-    "file_count": 432,
+    "file_count": 436,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -504,6 +504,12 @@
             "sha256": "e9f47b94754173cdb0b1d77ab0ba1b61ef53c6a47b86aadbcd0e8adac390fe34"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_CUTSCENE_PLAYER",
+            "source_path": "src/core/modkit/cutscene_player.py",
+            "packaged_path": "Python/src/core/modkit/cutscene_player.py",
+            "sha256": "c9f221a3c760b1202a7634490430844d459a75f4501862fcdbf7f0fb7a44ee8d"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_DIALOGUE_AUDIT",
             "source_path": "src/core/modkit/dialogue_audit.py",
             "packaged_path": "Python/src/core/modkit/dialogue_audit.py",
@@ -516,6 +522,12 @@
             "sha256": "4f694f03028eaf1c68ef39c80ad0ac80e2da8143bee3381ce3c4c8cda9bbd082"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_GAME_GRAPHICS",
+            "source_path": "src/core/modkit/game_graphics.py",
+            "packaged_path": "Python/src/core/modkit/game_graphics.py",
+            "sha256": "7737c184472f0e3ada7a2bd0b2bf70ad747f575f93ed1bb33d6abd9d8ea64c35"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_LAA_PATCH",
             "source_path": "src/core/modkit/laa_patch.py",
             "packaged_path": "Python/src/core/modkit/laa_patch.py",
@@ -525,7 +537,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_LOOK_PRESETS",
             "source_path": "src/core/modkit/look_presets.py",
             "packaged_path": "Python/src/core/modkit/look_presets.py",
-            "sha256": "9e3914a9d5096aa30bbe12af5e7e58ab8c7d887c06645f5e1d831171acd23cb9"
+            "sha256": "a214fa67980fb1ec9af01506a9fff4134481a055e718b192ff5a5b90b45d6396"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_MESH_MERGE",
@@ -537,7 +549,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_MOD_PROFILES",
             "source_path": "src/core/modkit/mod_profiles.py",
             "packaged_path": "Python/src/core/modkit/mod_profiles.py",
-            "sha256": "bd8912fe477f1d9a4bc86029238a02e77f2eda18ea03c2d7dc12217bfeb0b924"
+            "sha256": "8eece99bbac0cbce4502c6c0732923e8c32f304926e24665e1f4dbb4c54d1081"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_MODULE_AUDIT",
@@ -567,13 +579,13 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_QUEST_GRAPH",
             "source_path": "src/core/modkit/quest_graph.py",
             "packaged_path": "Python/src/core/modkit/quest_graph.py",
-            "sha256": "e52e8ea847beebcebd4774b881a09d799bf722edff076ec09dd4fb3d91e1f523"
+            "sha256": "eb4bce6d51a936cfbbcf04e7f534f98b90ddac85113255d3f14a517109c4a6c8"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_QUEST_SIM",
             "source_path": "src/core/modkit/quest_sim.py",
             "packaged_path": "Python/src/core/modkit/quest_sim.py",
-            "sha256": "281526858be69a2205fee2700517ae9c7f568e4e5e6b3d78a3698475d6434ec0"
+            "sha256": "5606f53f8616fe809e55def747af22c7397c730b5fa4250e94bf16ec6e707cdd"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_RELEASE_TOOLS",
@@ -597,19 +609,31 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_RPG_DATA",
             "source_path": "src/core/modkit/rpg_data.py",
             "packaged_path": "Python/src/core/modkit/rpg_data.py",
-            "sha256": "5eace77ac8efd32b2038f0e82051377901c141e1d8e37ca5f7d81e37d5479eb8"
+            "sha256": "dd90c0b2998bb9ac04db7e5307f8cd56d1d1c56742c79dbd7c6e49e02a94b565"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_SAVE_GAME",
             "source_path": "src/core/modkit/save_game.py",
             "packaged_path": "Python/src/core/modkit/save_game.py",
-            "sha256": "6c990af56f99801374eba723b7897d8d17bd356667c5f5ebacbbdc6a76ade290"
+            "sha256": "96c066de68c6bca7af54d5f8e2475087bdc2a0a1de40dc52cb786e75e3885e14"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_TSLPATCHER_PACKAGE",
             "source_path": "src/core/modkit/tslpatcher_package.py",
             "packaged_path": "Python/src/core/modkit/tslpatcher_package.py",
             "sha256": "34ec8dbcd44f9df5c1e0f1e60e14734297ae0695a957c8bfe4679358886081a0"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_UV_DOCUMENT",
+            "source_path": "src/core/modkit/uv_document.py",
+            "packaged_path": "Python/src/core/modkit/uv_document.py",
+            "sha256": "4f5fe1f416c74ab2ec3a21becd1aa419ae9c2462bb251e2ae632f423a0838516"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_UV_TOOLS",
+            "source_path": "src/core/modkit/uv_tools.py",
+            "packaged_path": "Python/src/core/modkit/uv_tools.py",
+            "sha256": "37c48eb271c3b8fe3066f2d1aa6cd56232adcba61a49e4ac517bd7dcad58835b"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_WAVE_AUDIO",
@@ -621,7 +645,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_WORLD_BUILDING",
             "source_path": "src/core/modkit/world_building.py",
             "packaged_path": "Python/src/core/modkit/world_building.py",
-            "sha256": "d324b90c7409b425227223b22bfa5699c9a86d0da0b20e23f4ccaa006c0e8a3a"
+            "sha256": "9ef3f305f6b4f66743021ff8467d4c6e31eaf94b3c93074315eefc4ca0cab872"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_INIT",
@@ -2163,7 +2187,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_MODULE_EDITOR_WINDOW",
             "source_path": "src/gui/windows/module_editor_window.py",
             "packaged_path": "Python/src/gui/windows/module_editor_window.py",
-            "sha256": "7ee38ee6670c20e2c4a421c95505c877ea56c6d177506ffc6459d3ea1f062a93"
+            "sha256": "6d4d0efd810228061cc1d7e8a5987b1673cda1d94959fe1fcccb076228b3c9cb"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_QT_BLUEPRINT_EDITOR",

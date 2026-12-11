@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Scene",
-    "file_count": 141,
+    "file_count": 142,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -358,6 +358,12 @@
             "source_path": "src/core/modules/imported_mesh_partition.py",
             "packaged_path": "Python/src/core/modules/imported_mesh_partition.py",
             "sha256": "caaab9da29f35497e501cfcb84a749d6cb288c55a101cc2a3d792db15c07ad15"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MAP_AGENT",
+            "source_path": "src/core/modules/map_agent.py",
+            "packaged_path": "Python/src/core/modules/map_agent.py",
+            "sha256": "a4d24d9de1a8d5198e31af84a1ffa202ed28ec932c4a60cf8d978f16d7f135d7"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MAP_STUDIO_BASE_GAME_CONTRACT",

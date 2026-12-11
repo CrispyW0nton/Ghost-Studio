@@ -1,7 +1,7 @@
 [
     {
         "project": "GhostRigger.Core.Automation",
-        "python_file_count": 52,
+        "python_file_count": 53,
         "files": [
             "src\\adapters\\scripts\\__init__.py",
             "src\\adapters\\scripts\\unavailable_compiler.py",
@@ -44,6 +44,7 @@
             "src\\kotormcp\\tools\\kotor_live_log.py",
             "src\\kotormcp\\tools\\legacy_ghostscripter.py",
             "src\\kotormcp\\tools\\level_export.py",
+            "src\\kotormcp\\tools\\map_studio.py",
             "src\\kotormcp\\tools\\modules.py",
             "src\\kotormcp\\tools\\quest.py",
             "src\\kotormcp\\tools\\refs.py",
@@ -59,7 +60,7 @@
     },
     {
         "project": "GhostRigger.Core.GUI.Display",
-        "python_file_count": 353,
+        "python_file_count": 358,
         "files": [
             "src\\gui\\__init__.py",
             "src\\gui\\assets\\__init__.py",
@@ -172,11 +173,14 @@
             "src\\gui\\modkit\\audio_player.py",
             "src\\gui\\modkit\\build_page.py",
             "src\\gui\\modkit\\context.py",
+            "src\\gui\\modkit\\cutscene_stage.py",
             "src\\gui\\modkit\\graph_canvas.py",
+            "src\\gui\\modkit\\graphics_page.py",
             "src\\gui\\modkit\\guide_page.py",
             "src\\gui\\modkit\\hotkeys_page.py",
             "src\\gui\\modkit\\journal_page.py",
             "src\\gui\\modkit\\look_panel.py",
+            "src\\gui\\modkit\\map_layout.py",
             "src\\gui\\modkit\\mods_page.py",
             "src\\gui\\modkit\\quests_page.py",
             "src\\gui\\modkit\\quick_jump.py",
@@ -187,6 +191,8 @@
             "src\\gui\\modkit\\sequences_page.py",
             "src\\gui\\modkit\\timeline_view.py",
             "src\\gui\\modkit\\ui.py",
+            "src\\gui\\modkit\\uv_canvas.py",
+            "src\\gui\\modkit\\uv_page.py",
             "src\\gui\\modkit\\workspace_shell.py",
             "src\\gui\\modkit\\world_panel.py",
             "src\\gui\\panels\\__init__.py",
@@ -783,7 +789,7 @@
     },
     {
         "project": "GhostRigger.Core.Scene",
-        "python_file_count": 141,
+        "python_file_count": 142,
         "files": [
             "src\\core\\level\\__init__.py",
             "src\\core\\level\\kmap_model.py",
@@ -844,6 +850,7 @@
             "src\\core\\modules\\custom_module_packager.py",
             "src\\core\\modules\\dev_module_smoke.py",
             "src\\core\\modules\\imported_mesh_partition.py",
+            "src\\core\\modules\\map_agent.py",
             "src\\core\\modules\\map_studio_base_game_contract.py",
             "src\\core\\modules\\map_studio_command_history.py",
             "src\\core\\modules\\map_studio_curve_guides.py",
@@ -930,7 +937,7 @@
     },
     {
         "project": "GhostRigger.Core.Tools",
-        "python_file_count": 432,
+        "python_file_count": 436,
         "files": [
             "src\\adapters\\qt_viewport\\camera_gizmo_renderer.py",
             "src\\adapters\\qt_viewport\\camera_overlays.py",
@@ -1015,8 +1022,10 @@
             "src\\core\\lighting\\uv_atlas_generator.py",
             "src\\core\\lighting\\uv_channel_info.py",
             "src\\core\\modkit\\__init__.py",
+            "src\\core\\modkit\\cutscene_player.py",
             "src\\core\\modkit\\dialogue_audit.py",
             "src\\core\\modkit\\dialogue_sim.py",
+            "src\\core\\modkit\\game_graphics.py",
             "src\\core\\modkit\\laa_patch.py",
             "src\\core\\modkit\\look_presets.py",
             "src\\core\\modkit\\mesh_merge.py",
@@ -1033,6 +1042,8 @@
             "src\\core\\modkit\\rpg_data.py",
             "src\\core\\modkit\\save_game.py",
             "src\\core\\modkit\\tslpatcher_package.py",
+            "src\\core\\modkit\\uv_document.py",
+            "src\\core\\modkit\\uv_tools.py",
             "src\\core\\modkit\\wave_audio.py",
             "src\\core\\modkit\\world_building.py",
             "src\\core\\modules\\__init__.py",
