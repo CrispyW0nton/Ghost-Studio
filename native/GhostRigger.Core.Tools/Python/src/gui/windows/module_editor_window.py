@@ -1343,10 +1343,20 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         self.add_room_from_module_action.setToolTip(
             "Browse rooms indexed from any .mod/.rim/.kmap and add one to this module, ready to snap into place."
         )
+        self.add_room_from_kit_action = QtGui.QAction("Add Room from Holocron Kit...", self)
+        self.add_room_from_kit_action.setObjectName("mapStudioAddRoomFromKitAction")
+        self.add_room_from_kit_action.setToolTip(
+            "Load a Holocron Toolset kits folder and add one kit component as an editable room with its door hooks."
+        )
+        self.import_indoor_layout_action = QtGui.QAction("Import Holocron Indoor Layout...", self)
+        self.import_indoor_layout_action.setObjectName("mapStudioImportIndoorLayoutAction")
+        self.import_indoor_layout_action.setToolTip(
+            "Rebuild a Holocron Indoor Map Builder .indoor layout as editable rooms, keeping each room's position, rotation and flips."
+        )
         self.snap_rooms_doorway_action = QtGui.QAction("Snap Rooms at Doorway...", self)
         self.snap_rooms_doorway_action.setObjectName("mapStudioSnapRoomsDoorwayAction")
         self.snap_rooms_doorway_action.setToolTip(
-            "Move one room so a chosen doorway lines up exactly with a doorway on another room."
+            "Move one room so a chosen doorway lines up exactly with a doorway on another room, rotating it when the doorways do not face each other."
         )
         self.import_library_asset_action = QtGui.QAction("Import Selected Library Asset", self)
         self.import_texture_action = QtGui.QAction("Import Texture to Project...", self)
@@ -1402,6 +1412,8 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         file_menu.addAction(self.import_obj_map_action)
         file_menu.addAction(self.convert_all_stock_rooms_action)
         file_menu.addAction(self.add_room_from_module_action)
+        file_menu.addAction(self.add_room_from_kit_action)
+        file_menu.addAction(self.import_indoor_layout_action)
         file_menu.addAction(self.snap_rooms_doorway_action)
         file_menu.addAction(self.import_library_asset_action)
         file_menu.addAction(self.import_texture_action)
@@ -1873,6 +1885,8 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         self.import_obj_map_action.triggered.connect(self.import_obj_map)
         self.convert_all_stock_rooms_action.triggered.connect(self._convert_all_stock_rooms)
         self.add_room_from_module_action.triggered.connect(self._add_room_from_module)
+        self.add_room_from_kit_action.triggered.connect(self._add_room_from_holocron_kit)
+        self.import_indoor_layout_action.triggered.connect(self._import_holocron_indoor_layout)
         self.snap_rooms_doorway_action.triggered.connect(self._snap_rooms_at_doorway)
         self.import_library_asset_action.triggered.connect(self.import_selected_library_asset)
         self.import_texture_action.triggered.connect(self.import_project_texture)
@@ -3366,6 +3380,7 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
                 game=entry.game or str(getattr(self.project, "game", "") or "").upper(),
                 resource_manager=resource_manager,
                 connection_points=entry.connection_points,
+                source_room_position=entry.module_position,
             )
         except Exception as exc:
             QtWidgets.QMessageBox.warning(self, "Add Room from Module", f"Could not add room {entry.room_resref}: {exc}")
@@ -3381,6 +3396,91 @@ class ModuleEditorWindow(QtWidgets.QMainWindow):
         except Exception:
             pass
         self._refresh_all(f"Added room {entry.room_resref} from {entry.module_resref}.")
+
+    def _add_room_from_holocron_kit(self) -> None:
+        """Add one Holocron Toolset kit component as an editable room."""
+
+        from src.core.modules.map_studio_holocron_kits import holocron_kit_catalog_entries, load_holocron_kits
+
+        title = "Add Room from Holocron Kit"
+        folder = QtWidgets.QFileDialog.getExistingDirectory(
+            self, "Choose a Holocron kits folder", str(getattr(self, "_last_holocron_kits_dir", "") or "")
+        )
+        if not folder:
+            return
+        self._last_holocron_kits_dir = folder
+        loaded = load_holocron_kits(folder)
+        game = str(getattr(self.project, "game", "") or "").upper()
+        entries = holocron_kit_catalog_entries(loaded.kits, game=game)
+        if not entries:
+            reason = loaded.warnings[0] if loaded.warnings else "no kit components were found."
+            QtWidgets.QMessageBox.warning(self, title, f"Could not load kits from {folder}: {reason}")
+            return
+        labels = [f"{e.label} [{e.connection_count} hook(s)]" for e in entries]
+        choice, accepted = QtWidgets.QInputDialog.getItem(self, title, "Kit component:", labels, 0, False)
+        if not accepted:
+            return
+        entry = entries[labels.index(str(choice))]
+        kit = next(item for item in loaded.kits if item.component_dir == entry.source_path)
+        resource_manager = getattr(self, "resource_manager", None)
+        if resource_manager is None:
+            QtWidgets.QMessageBox.warning(self, title, "Connect a KOTOR game directory first so kit models can be loaded.")
+            return
+        try:
+            ok, message = self.controller.add_catalog_room_to_project(
+                room_resref=entry.room_resref,
+                source_path=entry.source_path,
+                source_module=entry.module_resref,
+                game=entry.game or game,
+                resource_manager=resource_manager,
+                connection_points=entry.connection_points,
+                room_name=self.controller.unique_authored_room_name(entry.room_resref),
+                kit_texture_files=kit.texture_files(),
+            )
+        except Exception as exc:
+            QtWidgets.QMessageBox.warning(self, title, f"Could not add {entry.label}: {exc}")
+            return
+        if not ok:
+            QtWidgets.QMessageBox.information(self, title, message)
+            return
+        self._log(f"Map Studio: {message}")
+        self.statusBar().showMessage(message, 8000)
+        self._refresh_all(f"Added kit room {entry.room_resref} from {kit.name}.")
+
+    def _import_holocron_indoor_layout(self) -> None:
+        """Rebuild a Holocron ``.indoor`` layout as editable rooms."""
+
+        title = "Import Holocron Indoor Layout"
+        path, _selected = QtWidgets.QFileDialog.getOpenFileName(
+            self, "Choose a Holocron .indoor layout", str(getattr(self, "_last_holocron_kits_dir", "") or ""),
+            "Holocron indoor layouts (*.indoor);;All files (*)",
+        )
+        if not path:
+            return
+        guess = Path(path).parent / "kits"
+        folder = QtWidgets.QFileDialog.getExistingDirectory(
+            self, "Choose the kits folder this layout uses",
+            str(getattr(self, "_last_holocron_kits_dir", "") or (guess if guess.is_dir() else Path(path).parent)),
+        )
+        if not folder:
+            return
+        self._last_holocron_kits_dir = folder
+        resource_manager = getattr(self, "resource_manager", None)
+        if resource_manager is None:
+            QtWidgets.QMessageBox.warning(self, title, "Connect a KOTOR game directory first so kit models can be loaded.")
+            return
+        try:
+            ok, message = self.controller.import_holocron_indoor_layout(
+                layout_path=path, kits_dir=folder, resource_manager=resource_manager
+            )
+        except Exception as exc:
+            QtWidgets.QMessageBox.warning(self, title, f"Could not import {Path(path).name}: {exc}")
+            return
+        if not ok:
+            QtWidgets.QMessageBox.warning(self, title, message)
+        self._log(f"Map Studio: {message}")
+        self.statusBar().showMessage(message, 8000)
+        self._refresh_all(message)
 
     def _snap_rooms_at_doorway(self) -> None:
         """Move one room so a chosen doorway lines up with a doorway on another."""

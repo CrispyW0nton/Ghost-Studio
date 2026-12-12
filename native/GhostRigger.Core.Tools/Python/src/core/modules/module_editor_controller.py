@@ -2956,6 +2956,7 @@ class ModuleEditorController:
         resource_manager: Any = None,
         position: Any = None,
         extra_metadata: dict[str, Any] | None = None,
+        authored_resref: str = "",
     ) -> tuple[bool, str]:
         """Bake one stock KOTOR room into editable imported-mesh authored geometry.
 
@@ -2964,7 +2965,9 @@ class ModuleEditorController:
         preview.  Recorded as one undoable command.  ``position`` overrides the
         placement for a newly added room (used when pulling a room in from
         another module); ``extra_metadata`` records provenance such as the
-        source module for later snapping.
+        source module for later snapping.  ``authored_resref`` names the new
+        authored room when it differs from the source model (a kit component
+        placed more than once).
         """
 
         from dataclasses import replace as _replace
@@ -2972,6 +2975,7 @@ class ModuleEditorController:
         resref = normalise_resref(room_resref)
         if not resref:
             return False, "No room resref provided."
+        target = normalise_resref(authored_resref) or resref
         position_override = position
         extra = getattr(self.project, "extra_sections", {}) or {}
         payload = extra.get("authored_module")
@@ -2982,7 +2986,7 @@ class ModuleEditorController:
             from .authored_module_objects import AuthoredGameplayPlacement, ModuleEntryPoint
             from .authored_module_project import AuthoredModuleMetadata, AuthoredModuleProject
 
-            root = normalise_resref(str(getattr(self.project, "name", "") or "") ) or resref
+            root = normalise_resref(str(getattr(self.project, "name", "") or "") ) or target
             authored = AuthoredModuleProject(
                 metadata=AuthoredModuleMetadata(
                     module_root=root,
@@ -2999,9 +3003,9 @@ class ModuleEditorController:
             )
         else:
             authored = self._load_authored_project_or_raise()
-        existing = next((room for room in authored.rooms if room.normalised_resref() == resref), None)
+        existing = next((room for room in authored.rooms if room.normalised_resref() == target), None)
         if existing is not None and isinstance(existing.primitive, ImportedMeshRoomPrimitive):
-            return True, f"Room {resref} is already editable."
+            return True, f"Room {target} is already editable."
         if resource_manager is None:
             return False, "Connect a KOTOR game directory first so the stock room model can be loaded."
         before = self._capture_map_studio_command_state()
@@ -3012,7 +3016,7 @@ class ModuleEditorController:
         wok_bytes = self._stock_room_wok_bytes(resref, resource_manager, authored)
         primitive = build_imported_mesh_primitive_from_stock_model(
             model,
-            room_resref=resref,
+            room_resref=target,
             source_model=resref,
             game=game,
             wok_bytes=wok_bytes,
@@ -3024,7 +3028,7 @@ class ModuleEditorController:
         stock_rows = [
             room
             for room in tuple(getattr(self.project, "rooms", ()) or ())
-            if str(getattr(room, "model_resref", "") or getattr(room, "name", "") or "").strip().lower() == resref
+            if str(getattr(room, "model_resref", "") or getattr(room, "name", "") or "").strip().lower() == target
         ]
         metadata = {"source": "stock_room_conversion", "source_model": resref}
         if extra_metadata:
@@ -3050,9 +3054,9 @@ class ModuleEditorController:
             metadata["stock_geometry_status"] = "resolved"
             rooms = tuple(
                 room
-                if room.normalised_resref() != resref
+                if room.normalised_resref() != target
                 else AuthoredRoomSpec(
-                    room_resref=resref,
+                    room_resref=target,
                     primitive=primitive,
                     position=position,
                     visible_rooms=room.visible_rooms,
@@ -3071,27 +3075,27 @@ class ModuleEditorController:
             else:
                 position = (0.0, 0.0, 0.0)
             rooms = tuple(authored.rooms) + (
-                AuthoredRoomSpec(room_resref=resref, primitive=primitive, position=position, metadata=metadata),
+                AuthoredRoomSpec(room_resref=target, primitive=primitive, position=position, metadata=metadata),
             )
         self._store_authored_project(_replace(authored, rooms=rooms))
         if stock_rows:
             keep = [
                 room
                 for room in tuple(getattr(self.project, "rooms", ()) or ())
-                if str(getattr(room, "model_resref", "") or getattr(room, "name", "") or "").strip().lower() != resref
+                if str(getattr(room, "model_resref", "") or getattr(room, "name", "") or "").strip().lower() != target
             ]
             self.project.rooms = list(keep)
         wok_note = "with its stock walkmesh" if primitive.wok is not None else "with a fallback floor walkmesh"
         self.model.log(
-            f"Converted stock room {resref} into editable geometry ({len(primitive.surfaces)} surfaces, {wok_note})."
+            f"Converted stock room {target} into editable geometry ({len(primitive.surfaces)} surfaces, {wok_note})."
         )
         self._record_map_studio_command(
             action_key="map_studio.imported_mesh.convert",
-            label=f"Make room {resref} editable",
+            label=f"Make room {target} editable",
             before=before,
-            metadata={"room_resref": resref, "surface_count": len(primitive.surfaces)},
+            metadata={"room_resref": target, "surface_count": len(primitive.surfaces)},
         )
-        return True, f"Room {resref} is now editable ({len(primitive.surfaces)} surfaces, {wok_note})."
+        return True, f"Room {target} is now editable ({len(primitive.surfaces)} surfaces, {wok_note})."
 
     def add_catalog_room_to_project(
         self,
@@ -3103,26 +3107,53 @@ class ModuleEditorController:
         resource_manager: Any = None,
         position: Any = None,
         connection_points: Any = None,
+        room_name: str = "",
+        source_room_position: Any = None,
+        yaw_degrees: float = 0.0,
+        flip_x: bool = False,
+        flip_y: bool = False,
+        kit_texture_files: dict[str, Any] | None = None,
     ) -> tuple[bool, str]:
-        """Add a catalog-indexed room from another module into the current project.
+        """Add a catalog-indexed room from another module or a kit into the current project.
 
-        Overlays the room's source ``.mod``/``.rim`` so its model/WOK resolve,
-        then bakes it into editable imported-mesh geometry positioned at
-        ``position`` (defaults just past the current module's east edge so it
-        does not overlap existing rooms, ready to be snapped into place). The
-        source module and the room's doorway connection points are recorded on
-        the room for later doorway snapping.
+        Overlays the room's source ``.mod``/``.rim`` (or a Holocron kit folder)
+        so its model/WOK resolve, then bakes it into editable imported-mesh
+        geometry positioned at ``position`` (defaults just past the current
+        module's east edge so it does not overlap existing rooms, ready to be
+        snapped into place). The source module and the room's doorway
+        connection points are recorded on the room for later doorway snapping.
+
+        When the room has door hooks, its walkmesh is rebased from
+        ``source_room_position`` (its LYT position in the source module; zero
+        for kit components, which are already room-local) and doorway portals
+        are derived, so it can be snapped and rotated. ``room_name`` names the
+        new room when the source model is reused; ``yaw_degrees`` and the flips
+        bake a Holocron-style placement; ``kit_texture_files`` (resref -> TGA
+        path) packs kit textures the installed game does not have.
         """
 
         from pathlib import Path as _Path
+        from types import SimpleNamespace as _NS
 
         resref = normalise_resref(room_resref)
         if not resref:
             return False, "No room resref provided."
+        target = normalise_resref(room_name) or resref
         if resource_manager is None:
             return False, "Connect a KOTOR game directory first so the source room model can be loaded."
         capsule = _Path(str(source_path or "").strip())
-        if capsule.suffix.lower() in {".mod", ".rim", ".erf"} and capsule.is_file():
+        if capsule.is_dir():
+            add_loose = getattr(resource_manager, "add_loose_overlay", None)
+            if callable(add_loose):
+                try:
+                    add_loose(str(capsule))
+                    # Holocron keeps textures/lightmaps beside the component folder.
+                    for folder in {str(_Path(path).parent) for path in dict(kit_texture_files or {}).values()}:
+                        add_loose(folder)
+                except Exception as exc:
+                    self.model.log(f"Could not overlay kit folder {capsule.name}: {exc}")
+            self._invalidate_map_studio_stock_preview_resources()
+        elif capsule.suffix.lower() in {".mod", ".rim", ".erf"} and capsule.is_file():
             add_overlay = getattr(resource_manager, "add_module_overlay", None)
             if callable(add_overlay):
                 try:
@@ -3135,8 +3166,8 @@ class ModuleEditorController:
             self._invalidate_map_studio_stock_preview_resources()
         # A room already in this project would otherwise silently no-op; report it.
         snapshot = self._map_studio_authored_project_snapshot()
-        if snapshot is not None and any(room.normalised_resref() == resref for room in tuple(getattr(snapshot, "rooms", ()) or ())):
-            return False, f"Room {resref} is already in this module. Rename or remove it before re-adding."
+        if snapshot is not None and any(room.normalised_resref() == target for room in tuple(getattr(snapshot, "rooms", ()) or ())):
+            return False, f"Room {target} is already in this module. Rename or remove it before re-adding."
         drop_position = position if position is not None else self._next_added_room_position()
         serialised_hooks = [
             {
@@ -3146,10 +3177,11 @@ class ModuleEditorController:
             }
             for hook in tuple(connection_points or ())
         ]
-        return self.convert_stock_room_to_imported_mesh(
+        ok, message = self.convert_stock_room_to_imported_mesh(
             room_resref=resref,
             resource_manager=resource_manager,
             position=drop_position,
+            authored_resref=target,
             extra_metadata={
                 "catalog_source_path": str(capsule),
                 "catalog_source_module": normalise_resref(source_module) or normalise_resref(capsule.stem),
@@ -3157,6 +3189,139 @@ class ModuleEditorController:
                 "connection_points": serialised_hooks,
             },
         )
+        if not ok:
+            return ok, message
+        transformed = bool(yaw_degrees) or bool(flip_x) or bool(flip_y)
+        if not serialised_hooks and not transformed and not kit_texture_files:
+            return ok, message
+
+        from .authored_module_walkmesh import prepare_environment_kit_room_walkmesh
+        from .map_studio_room_snapping import transform_authored_room
+
+        authored = self._load_authored_project_or_raise()
+        room = next((item for item in authored.rooms if item.normalised_resref() == target), None)
+        if room is None:
+            return ok, message
+        notes: list[str] = []
+        if serialised_hooks and room.primitive.wok is not None:
+            origin = tuple(float(v) for v in tuple(source_room_position or (0.0, 0.0, 0.0))[:3])
+            primitive = prepare_environment_kit_room_walkmesh(
+                room.primitive,
+                source_room_position=origin,
+                magnets=tuple(_NS(magnet_id=hook["door"], local_position=hook["local_position"]) for hook in serialised_hooks),
+            )
+            room = replace(room, primitive=primitive)
+            portals = len(dict(primitive.metadata or {}).get("walkmesh_portals") or ())
+            notes.append(f"{portals} doorway portal(s)")
+        if transformed:
+            room = transform_authored_room(room, yaw_degrees=float(yaw_degrees), flip_x=bool(flip_x), flip_y=bool(flip_y))
+            notes.append(f"rotated {float(yaw_degrees):g} deg" + (", flipped" if flip_x or flip_y else ""))
+        self._store_authored_project(
+            replace(authored, rooms=tuple(room if item.normalised_resref() == target else item for item in authored.rooms))
+        )
+        packed = self._pack_missing_kit_textures(room, kit_texture_files or {}, resource_manager)
+        if packed:
+            notes.append(f"{len(packed)} kit texture(s) packed")
+        return ok, f"{message} ({'; '.join(notes)})" if notes else message
+
+    def _pack_missing_kit_textures(self, room: Any, kit_texture_files: dict[str, Any], resource_manager: Any) -> tuple[str, ...]:
+        """Import a kit's TGAs that the room uses and the installed game lacks, so export ships them."""
+
+        if not kit_texture_files:
+            return ()
+        files = {str(name).lower(): path for name, path in kit_texture_files.items()}
+        used: set[str] = set()
+        for surface in tuple(getattr(room.primitive, "surfaces", ()) or ()):
+            for name in (surface.texture, surface.lightmap, *tuple(surface.texture_names or ())):
+                if str(name or "").strip():
+                    used.add(str(name).strip().lower())
+        game = str(getattr(self.project, "game", "K1") or "K1").upper()
+        install_getter = getattr(resource_manager, "get_k2" if game == "K2" else "get_k1", None)
+        install = install_getter() if callable(install_getter) else None
+        existing = {str(texture.resref).lower() for texture in tuple(self.project.textures or ())}
+        packed: list[str] = []
+        for name in sorted(used & set(files)):
+            if name in existing:
+                continue
+            if install is not None and (install.get(name, 3007) is not None or install.get(name, 3) is not None):
+                continue  # the game already ships it
+            import_project_texture_asset(self.project, files[name], resref=name)
+            packed.append(name)
+        return tuple(packed)
+
+    def unique_authored_room_name(self, base: str) -> str:
+        """A room resref (max 16 chars) not yet used by this module."""
+
+        snapshot = self._map_studio_authored_project_snapshot()
+        used = {room.normalised_resref() for room in tuple(getattr(snapshot, "rooms", ()) or ())}
+        used |= {str(getattr(room, "model_resref", "") or "").strip().lower() for room in tuple(getattr(self.project, "rooms", ()) or ())}
+        clean = normalise_resref(base)[:16] or "room"
+        if clean not in used:
+            return clean
+        for index in range(1, 1000):
+            suffix = f"_{index}"
+            candidate = f"{clean[: 16 - len(suffix)]}{suffix}"
+            if candidate not in used:
+                return candidate
+        raise ValueError(f"No free room name for {clean}.")
+
+    def import_holocron_indoor_layout(
+        self,
+        *,
+        layout_path: str,
+        kits_dir: str,
+        resource_manager: Any = None,
+    ) -> tuple[bool, str]:
+        """Rebuild a Holocron Indoor Map Builder ``.indoor`` layout as editable rooms.
+
+        Every room is resolved against the kits folder before anything is
+        added. Each placement keeps Holocron's position, rotation and flips,
+        baked into its own editable room named ``<layout>_room<N>``.
+        """
+
+        from pathlib import Path as _Path
+
+        from .map_studio_holocron_kits import (
+            holocron_component_connection_points,
+            load_holocron_indoor_layout,
+            load_holocron_kits,
+            resolve_holocron_layout_room,
+        )
+
+        try:
+            layout = load_holocron_indoor_layout(layout_path)
+            loaded = load_holocron_kits(kits_dir)
+            resolved = [resolve_holocron_layout_room(room, loaded.kits) for room in layout.rooms]
+        except (OSError, ValueError) as exc:
+            return False, f"Could not read {_Path(layout_path).name}: {exc}"
+        base = normalise_resref(layout.module_id)[:8] or "indoor"
+        added: list[str] = []
+        for index, (room, (kit, component)) in enumerate(zip(layout.rooms, resolved)):
+            name = self.unique_authored_room_name(f"{base}_room{index}")
+            ok, message = self.add_catalog_room_to_project(
+                room_resref=component.component_id,
+                source_path=kit.component_dir,
+                source_module=kit.kit_id,
+                resource_manager=resource_manager,
+                position=room.position,
+                connection_points=holocron_component_connection_points(component),
+                room_name=name,
+                yaw_degrees=room.rotation_degrees,
+                flip_x=room.flip_x,
+                flip_y=room.flip_y,
+                kit_texture_files=kit.texture_files(),
+            )
+            if not ok:
+                return False, (
+                    f"Stopped at layout room {index} ({kit.name} / {component.name}): {message} "
+                    f"{len(added)} room(s) were added before it."
+                )
+            added.append(name)
+        message = f"Imported {len(added)} room(s) from {_Path(layout_path).name} as editable geometry."
+        if loaded.warnings:
+            message = f"{message} {loaded.warnings[0]}"
+        self.model.log(f"Map Studio: {message}")
+        return True, message
 
     def available_map_studio_terrain_kit_assets(self) -> tuple[dict[str, Any], ...]:
         """Return portable static-geometry assets for Terrain Building."""
@@ -5212,6 +5377,7 @@ class ModuleEditorController:
                 source_door=source_door,
                 target_room_resref=normalise_resref(target_room_resref),
                 target_door=target_door,
+                allow_rotation=True,
             )
         except ValueError as exc:
             return False, str(exc)
@@ -5219,7 +5385,9 @@ class ModuleEditorController:
         tx = result.translation
         message = (
             f"Snapped {normalise_resref(source_room_resref)} to {normalise_resref(target_room_resref)} at their doorways "
-            f"(moved {tx[0]:.2f}, {tx[1]:.2f}, {tx[2]:.2f})."
+            f"(moved {tx[0]:.2f}, {tx[1]:.2f}, {tx[2]:.2f}"
+            + (f"; rotated {result.rotation_degrees:g} deg" if result.rotation_degrees else "")
+            + ")."
         )
         if result.warnings:
             message = f"{message} {result.warnings[0]}"
@@ -5232,6 +5400,7 @@ class ModuleEditorController:
                 "source_room": normalise_resref(source_room_resref),
                 "target_room": normalise_resref(target_room_resref),
                 "translation": list(tx),
+                "rotation_degrees": float(result.rotation_degrees),
             },
         )
         return True, message
