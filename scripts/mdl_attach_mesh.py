@@ -61,19 +61,21 @@ def main() -> int:
         dname, xyz = spec.split(":")
         ma.build_dummy_node(model, node, dname, [float(v) for v in xyz.split(",")])
     mdl, mdx = ma.append_rigid_mesh_bytes(mdl_bytes, mdx_bytes, model, node, MDLBinaryWriter())
-    renamed = ""
+    renamed, parent_name = "", a.parent
     if a.rename:
         old, new = a.rename.split(":")
         buf = bytearray(mdl)
         hits = ff.rename_model(buf, old, new)
         mdl, renamed = bytes(buf), f" | renamed {old} -> {new} at {len(hits)} fields"
+        if parent_name.lower() == old.lower():  # the parent was the renamed root: read back under its new name
+            parent_name = new
     out = Path(a.out)
     out.write_bytes(mdl)
     out.with_suffix(".mdx").write_bytes(mdx)
     check = load_mdl_auto(str(out), mdx_path=str(out.with_suffix(".mdx")), game_hint=a.game)
     back = check.find_node(a.name)
     ok = (back is not None and len(back.vertices or []) == len(verts) and len(back.faces or []) == len(faces)
-          and back.parent is not None and back.parent.name.lower() == a.parent.lower()
+          and back.parent is not None and back.parent.name.lower() == parent_name.lower()
           and len(check.animations) == anims
           and all(check.find_node(d.split(":")[0]) is not None for d in a.dummy))
     print(f"attached {a.name} under {a.parent}: {len(verts)} verts, {len(faces)} tris, texture {node.texture}, "
