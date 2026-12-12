@@ -660,6 +660,23 @@ New geometry is textured with world-space tiled UVs matched to the room's
 existing texture density so it blends with vanilla; polycount guardrails warn
 before KOTOR MDL limits.
 
+Rooms from other modules and from Holocron Toolset kits:
+
+- **File -> Add Room from Module** pulls a room out of any `.mod`/`.rim`/`.kmap`
+  with its door hooks; its walkmesh is rebased so it can be moved and rotated.
+- **File -> Add Room from Holocron Kit** reads a Holocron Toolset kits folder
+  (`<kit>.json` plus its component `.mdl`/`.mdx`/`.wok`, textures and
+  lightmaps) and adds a kit component as an editable room with its door hooks.
+  Kit textures the installed game does not have are packed into the export.
+- **File -> Import Holocron Indoor Layout** rebuilds a saved Indoor Map Builder
+  `.indoor` layout as editable rooms, keeping each room's position, rotation
+  and flips. Door models, doorway padding and skyboxes from the kit are not
+  imported; place doors in Map Studio.
+- **File -> Snap Rooms at Doorway** lines one room's doorway up with another's
+  and rotates the moved room when the two doorways do not face each other.
+  KOTOR rooms cannot rotate at runtime, so the rotation is baked into the
+  room's geometry, walkmesh and door hooks and exported as new room models.
+
 ## FBX Backends
 
 Ghost-Studio keeps FBX backends explicit.
