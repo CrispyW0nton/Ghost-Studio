@@ -1,5 +1,18 @@
 # Changes
 
+## 2026-12-13 - Module Editor skips uncached game texture thumbnails
+
+- Owner: LordVaderCW
+- The stock Module Editor now shares TGA and TPC type tiles until a game-library thumbnail exists.
+  Opening and filtering the browser no longer read every texture. Module, imported and edited
+  textures keep their thumbnails, and selection still loads the larger preview.
+- Affected GhostRigger.Core.Tools stock_module_editor_window.py and its embedded payload hash.
+  Added Qt regression tests and corrected the existing window title assertion for Ghost-Studio.
+- Verified on the x64 Debug host from Visual Studio with 13,162 K2 library textures. Selected
+  001ebo11_lm3.tpc and checked its preview. An offscreen run with 19,000 synthetic entries
+  recorded zero texture reads and decodes on open, search and reset. TGA and DXT5 TPC
+  selection, cached thumbnail reuse, library reset and local thumbnails passed focused tests.
+
 ## 2026-12-13 - Refresh embedded Python files for the Debug build
 
 - Owner: LordVaderCW

@@ -2265,7 +2265,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_STOCK_MODULE_EDITOR_WINDOW",
             "source_path": "src/gui/windows/stock_module_editor_window.py",
             "packaged_path": "Python/src/gui/windows/stock_module_editor_window.py",
-            "sha256": "f6872bc35ea4a92c474f89d01b2ef05a47ed2d0fae9db9bbd9efaafc5fae52fc"
+            "sha256": "252b190e962057da07d328b7b238bacfdff449c8fef7930647a8e53ce0093e32"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_MATH_TRANSFORM_MATH",

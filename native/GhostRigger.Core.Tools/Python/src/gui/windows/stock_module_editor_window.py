@@ -154,6 +154,7 @@ class StockModuleEditorWindow(QtWidgets.QMainWindow):
         self._imported_texture_resources: list[ModuleTextureFileResource | ModuleTextureMemoryResource] = []
         self._texture_preview_cache: dict[str, ModuleTexturePreview | None] = {}
         self._texture_icon_cache: dict[str, QtGui.QIcon] = {}
+        self._library_type_icons: dict[str, QtGui.QIcon] = {}
         self._material_inventory_cache: dict[str, ModuleRoomMaterialInventory] = {}
         self._wok_inventory_cache: dict[str, ModuleWokInventory] = {}
         self._git_inventory_cache: dict[str, ModuleGitInventory] = {}
@@ -941,10 +942,22 @@ class StockModuleEditorWindow(QtWidgets.QMainWindow):
         return f"Click to preview replacing {target}: {current} -> {replacement}."
 
     def _resource_icon(self, resource: BrowserResource) -> QtGui.QIcon:
+        if isinstance(resource, ModuleTextureLibraryResource):
+            # Listing or filtering the library must not read and decode every texture.
+            cached = self._texture_icon_cache.get(self._resource_cache_key(resource, 72))
+            if cached is not None and not cached.isNull():
+                return cached
+            if resource.restype not in self._library_type_icons:
+                self._library_type_icons[resource.restype] = self._resource_type_icon(resource)
+            return self._library_type_icons[resource.restype]
         if resource.restype in {"tga", "tpc"}:
             thumbnail = self._texture_icon(resource)
             if not thumbnail.isNull():
                 return thumbnail
+        return self._resource_type_icon(resource)
+
+    @staticmethod
+    def _resource_type_icon(resource: BrowserResource) -> QtGui.QIcon:
         pixmap = QtGui.QPixmap(72, 72)
         pixmap.fill(QtCore.Qt.transparent)
         painter = QtGui.QPainter(pixmap)
@@ -985,9 +998,10 @@ class StockModuleEditorWindow(QtWidgets.QMainWindow):
         font.setPointSize(12)
         painter.setFont(font)
         painter.drawText(QtCore.QRect(4, 18, 64, 24), QtCore.Qt.AlignCenter, resource.restype.upper())
-        font.setPointSize(7)
-        painter.setFont(font)
-        painter.drawText(QtCore.QRect(8, 42, 56, 18), QtCore.Qt.AlignCenter, f"{resource.size // 1024} KB")
+        if not isinstance(resource, ModuleTextureLibraryResource):
+            font.setPointSize(7)
+            painter.setFont(font)
+            painter.drawText(QtCore.QRect(8, 42, 56, 18), QtCore.Qt.AlignCenter, f"{resource.size // 1024} KB")
         painter.end()
         return QtGui.QIcon(pixmap)
 

@@ -211,7 +211,7 @@ def test_stock_module_editor_window_audits_mod_resources_with_content_browser() 
     )
 
     assert "class StockModuleEditorWindow(QtWidgets.QMainWindow)" in window_source
-    assert 'self.setWindowTitle("GhostRigger Module Editor")' in window_source
+    assert 'self.setWindowTitle("Ghost-Studio Module Editor")' in window_source
     assert "stockModuleEditorSceneOutliner" in window_source
     assert "stockModuleEditorContentBrowser" in window_source
     assert "stockModuleEditorMaterialPickPanel" in window_source

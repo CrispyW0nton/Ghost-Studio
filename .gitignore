@@ -153,6 +153,7 @@ native/GhostRigger.Core.IO.MDL/**/*.py[cod]
 !/tests/test_character_builder_override_package.py
 !/tests/test_character_rig_session.py
 !/tests/test_map_studio_level_editor_identity.py
+!/tests/test_stock_module_library_thumbnails.py
 !/tests/test_map_studio_workflow_panel.py
 !/tests/test_viewport_toolbar_icons.py
 !/tests/test_map_studio_environment_world_settings.py
