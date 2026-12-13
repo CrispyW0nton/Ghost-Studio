@@ -1,5 +1,16 @@
 # Changes
 
+## 2026-12-13 - Index loose Override resources on demand
+
+- Owner: LordVaderCW
+- Intersects: c8d3fa6f (KotorInstallation), PR #91 (patcher package generation).
+- GhostRigger.Core.Resources now indexes Override paths in kotor_install.py. A lookup reads
+  the requested file and falls back to archives if it is missing or unreadable. This avoids
+  loading the contents of an entire modded installation during MCP package preparation.
+- Verified 29 focused tests and rebuilt the x64 Debug host. On K1 and K2, the Build page and
+  MCP handler produced byte-identical changes.ini files. The combined test peaked at 209 MiB
+  after an earlier run exceeded 13 GB. All writes used temporary project and install folders.
+
 ## 2026-12-13 - Installer row links, large 2DA copies, UV framing and sequence previews
 
 - Owner: LordVaderCW

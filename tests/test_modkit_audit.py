@@ -21,6 +21,36 @@ from src.core.modkit.uv_tools import run_uv_command, uv_tile_state
 from src.core.scripting.data_authoring import TwoDADocument
 
 
+def test_install_indexes_override_without_reading_content(tmp_path, monkeypatch):
+    from pathlib import Path
+    from src.core.game import kotor_install as loader
+
+    folder = tmp_path / "Override"
+    folder.mkdir()
+    texture = folder / "Custom.TPC"
+    texture.write_bytes(b"first")
+    (folder / "ignored.tpc").mkdir()
+    (folder / "other.tga").write_bytes(b"other")
+    reads = []
+
+    def record_open(path, mode):
+        reads.append(Path(path))
+        return open(path, mode)
+
+    monkeypatch.setattr(loader, "open", record_open, raising=False)
+    install = loader.KotorInstallation(str(tmp_path))
+    assert install.has_resource("custom", loader.RES_TPC)
+    assert install.list_resrefs(loader.RES_TPC) == ["custom"]
+    assert reads == []
+    install._erf_list.append(SimpleNamespace(read=lambda name, kind: b"archive"))
+    assert install.get("custom", loader.RES_TPC) == b"first"
+    assert reads == [texture]
+    texture.write_bytes(b"second")
+    assert install.get("custom", loader.RES_TPC) == b"second"
+    texture.unlink()
+    assert install.get("custom", loader.RES_TPC) == b"archive"
+
+
 def table(columns, rows):
     return TwoDADocument(columns, tuple(str(i) for i in range(len(rows))), rows)
 
