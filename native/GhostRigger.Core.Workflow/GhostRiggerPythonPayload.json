@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Workflow",
-    "file_count": 166,
+    "file_count": 167,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -555,7 +555,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_FACIAL_MOCAP_LIVE_HEAD",
             "source_path": "src/core/facial_mocap/live_head.py",
             "packaged_path": "Python/src/core/facial_mocap/live_head.py",
-            "sha256": "21e7280f7a7a72ad0551a536873c0eb16731383f5914019b9c5aa16a433a54ad"
+            "sha256": "9eeeb60f28b5c2b383fb0c3e6db3af4ef299e8a618929143d09a504e06ff8413"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_FACIAL_MOCAP_TAKES",
@@ -843,7 +843,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_INIT",
             "source_path": "src/core/scripting/__init__.py",
             "packaged_path": "Python/src/core/scripting/__init__.py",
-            "sha256": "5ee4b660964b4e0c4fca07c626833ac683d7a6993aff7e2fe2357fe32181f529"
+            "sha256": "3f0860e669c196289687d29d5812d27b267fadaf3a99a6ccc2bb1fa3e941b26a"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_BLUEPRINT_AUTHORING",
@@ -855,7 +855,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_DATA_AUTHORING",
             "source_path": "src/core/scripting/data_authoring.py",
             "packaged_path": "Python/src/core/scripting/data_authoring.py",
-            "sha256": "179ec77651f33228dc807f02d30ba8b0b1966c2cae076d6565a4bdce62353e35"
+            "sha256": "9c987134a46dd0786fa08f04749238f9b8c59dbc2e17d4ea2b0b0c1c43c3e1d0"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_DIALOGUE_CONTRACT",
@@ -873,7 +873,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_NCS_DECOMPILER",
             "source_path": "src/core/scripting/ncs_decompiler.py",
             "packaged_path": "Python/src/core/scripting/ncs_decompiler.py",
-            "sha256": "aae828d7305aff2c57b4bb9f56bb59166f67594c87d05d575ce5b901527d0781"
+            "sha256": "47dd0593242067a0ba462b22b2b4af64cad1850233d42afebcb5059c0df79d81"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_NCS_GAME_ABI",
@@ -897,13 +897,19 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_PYKOTOR_NCS_COMPILER_2_3_1_DIFF",
             "source_path": "src/core/scripting/pykotor_ncs_compiler_2_3_1_diff.py",
             "packaged_path": "Python/src/core/scripting/pykotor_ncs_compiler_2_3_1_diff.py",
-            "sha256": "7292fc4c2a7a2f8b4e75f28d7f192ce93d3126ba1e0c65ebf9f044278c92f514"
+            "sha256": "64a760aec6ff8f3c4800a4c84761aeadb4ae11a556dde06ddd742b81a40356f1"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_PYKOTOR_NCS_COMPILER_FIX",
             "source_path": "src/core/scripting/pykotor_ncs_compiler_fix.py",
             "packaged_path": "Python/src/core/scripting/pykotor_ncs_compiler_fix.py",
             "sha256": "48a262c298727c0ee327ae8fd4a8431dea702abe178e414b75c0b3f11b4a96e4"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_PYKOTOR_READ_FIX",
+            "source_path": "src/core/scripting/pykotor_read_fix.py",
+            "packaged_path": "Python/src/core/scripting/pykotor_read_fix.py",
+            "sha256": "a8b5271d9cc442d332d3cc0972647eac47e2b7d7f1fd3bdda172df45ba43f035"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_QUEST",
@@ -915,7 +921,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_REFERENCE",
             "source_path": "src/core/scripting/reference.py",
             "packaged_path": "Python/src/core/scripting/reference.py",
-            "sha256": "679987afecb8cf36613f5e8f7897d88436faa1daf7be712abb9edbafb48df94c"
+            "sha256": "86faf6bd0d37cc268169d1e652ea97ce7a83f9756a8bbb3d644dcc0c70d5c496"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_STUDIO",

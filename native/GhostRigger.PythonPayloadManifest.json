@@ -442,7 +442,7 @@
     },
     {
         "project": "GhostRigger.Core.IO",
-        "python_file_count": 60,
+        "python_file_count": 61,
         "files": [
             "src\\adapters\\files\\__init__.py",
             "src\\adapters\\files\\local_file_writer.py",
@@ -463,6 +463,7 @@
             "src\\core\\mdl\\mdl_porter.py",
             "src\\core\\mdl\\mdl_reader_wrapper.py",
             "src\\core\\mdl\\mdl_writer.py",
+            "src\\core\\mdl\\mesh_attach.py",
             "src\\core\\mdl\\mesh_channel_patch.py",
             "src\\core\\placeables\\__init__.py",
             "src\\core\\placeables\\placeable_utp_io.py",
@@ -791,7 +792,7 @@
     },
     {
         "project": "GhostRigger.Core.Scene",
-        "python_file_count": 142,
+        "python_file_count": 143,
         "files": [
             "src\\core\\level\\__init__.py",
             "src\\core\\level\\kmap_model.py",
@@ -858,6 +859,7 @@
             "src\\core\\modules\\map_studio_curve_guides.py",
             "src\\core\\modules\\map_studio_environment_kits.py",
             "src\\core\\modules\\map_studio_export_objects.py",
+            "src\\core\\modules\\map_studio_holocron_kits.py",
             "src\\core\\modules\\map_studio_hover_context.py",
             "src\\core\\modules\\map_studio_live_topology_session.py",
             "src\\core\\modules\\map_studio_marking_menu_registry.py",
@@ -939,7 +941,7 @@
     },
     {
         "project": "GhostRigger.Core.Tools",
-        "python_file_count": 436,
+        "python_file_count": 437,
         "files": [
             "src\\adapters\\qt_viewport\\camera_gizmo_renderer.py",
             "src\\adapters\\qt_viewport\\camera_overlays.py",
@@ -1098,6 +1100,7 @@
             "src\\core\\modules\\map_studio_curve_guides.py",
             "src\\core\\modules\\map_studio_environment_kits.py",
             "src\\core\\modules\\map_studio_export_objects.py",
+            "src\\core\\modules\\map_studio_holocron_kits.py",
             "src\\core\\modules\\map_studio_hover_context.py",
             "src\\core\\modules\\map_studio_live_topology_session.py",
             "src\\core\\modules\\map_studio_marking_menu_registry.py",
@@ -1391,7 +1394,7 @@
     },
     {
         "project": "GhostRigger.Core.Validation",
-        "python_file_count": 13,
+        "python_file_count": 14,
         "files": [
             "src\\core\\validation\\__init__.py",
             "src\\core\\validation\\_native.py",
@@ -1399,6 +1402,7 @@
             "src\\core\\validation\\animation_roundtrip_validator.py",
             "src\\core\\validation\\capture_specs.py",
             "src\\core\\validation\\custom_rigged_character_validator.py",
+            "src\\core\\validation\\gff_integrity.py",
             "src\\core\\validation\\head_builder_preflight.py",
             "src\\core\\validation\\jka_walk_readiness.py",
             "src\\core\\validation\\kotor_module_engine_contract.py",
@@ -1410,7 +1414,7 @@
     },
     {
         "project": "GhostRigger.Core.Workflow",
-        "python_file_count": 166,
+        "python_file_count": 167,
         "files": [
             "src\\adapters\\facial\\__init__.py",
             "src\\adapters\\facial\\arkit_performance.py",
@@ -1562,6 +1566,7 @@
             "src\\core\\scripting\\project.py",
             "src\\core\\scripting\\pykotor_ncs_compiler_2_3_1_diff.py",
             "src\\core\\scripting\\pykotor_ncs_compiler_fix.py",
+            "src\\core\\scripting\\pykotor_read_fix.py",
             "src\\core\\scripting\\quest.py",
             "src\\core\\scripting\\reference.py",
             "src\\core\\scripting\\studio.py",

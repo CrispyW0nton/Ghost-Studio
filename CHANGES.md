@@ -1,5 +1,27 @@
 # Changes
 
+## 2026-12-13 - Module Editor skips uncached game texture thumbnails
+
+- Owner: LordVaderCW
+- The stock Module Editor now shares TGA and TPC type tiles until a game-library thumbnail exists.
+  Opening and filtering the browser no longer read every texture. Module, imported and edited
+  textures keep their thumbnails, and selection still loads the larger preview.
+- Affected GhostRigger.Core.Tools stock_module_editor_window.py and its embedded payload hash.
+  Added Qt regression tests and corrected the existing window title assertion for Ghost-Studio.
+- Verified on the x64 Debug host from Visual Studio with 13,162 K2 library textures. Selected
+  001ebo11_lm3.tpc and checked its preview. An offscreen run with 19,000 synthetic entries
+  recorded zero texture reads and decodes on open, search and reset. TGA and DXT5 TPC
+  selection, cached thumbnail reuse, library reset and local thumbnails passed focused tests.
+
+## 2026-12-13 - Refresh embedded Python files for the Debug build
+
+- Owner: LordVaderCW
+- Intersects: 94b82e50 (2DA text export) and PR #97 (Holocron kit import).
+- Synced the Workflow copy of data_authoring.py with its canonical source to unblock the native build.
+  Refreshed generated package manifests, project lists and resources for files already on main,
+  including the Holocron kit reader in Scene and Tools.
+- Verified the x64 Debug host build, staging of 18 payload DLLs, payload hashes and two 2DA tests.
+
 ## 2026-12-11 - Patcher packages merge instead of replace
 
 - Owner: CrispyW0nton.

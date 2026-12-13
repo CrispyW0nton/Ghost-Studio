@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Scene",
-    "file_count": 142,
+    "file_count": 143,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -396,6 +396,12 @@
             "sha256": "b5418222fab9cd5d5d71b3cfbf96be158d847fe74d05bb4a7e03ed27bd12be55"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MAP_STUDIO_HOLOCRON_KITS",
+            "source_path": "src/core/modules/map_studio_holocron_kits.py",
+            "packaged_path": "Python/src/core/modules/map_studio_holocron_kits.py",
+            "sha256": "5974a8f4f925323e9ecc95ad29fe21aac99e031ad2ccbf1bbab8fa99e4d4757c"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MAP_STUDIO_HOVER_CONTEXT",
             "source_path": "src/core/modules/map_studio_hover_context.py",
             "packaged_path": "Python/src/core/modules/map_studio_hover_context.py",
@@ -555,7 +561,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MAP_STUDIO_ROOM_SNAPPING",
             "source_path": "src/core/modules/map_studio_room_snapping.py",
             "packaged_path": "Python/src/core/modules/map_studio_room_snapping.py",
-            "sha256": "930d38bdc3fedccdaa616594a4b5e2d673c786df1308fad08e866a200a6218cb"
+            "sha256": "7181aa72c7d4e08d38ee203938d60ad34f74aaaf4a6c91dafc1d7d75b0d1d951"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MAP_STUDIO_SCENE_ANIMATIONS",
@@ -639,7 +645,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MODULE_EDITOR_CONTROLLER",
             "source_path": "src/core/modules/module_editor_controller.py",
             "packaged_path": "Python/src/core/modules/module_editor_controller.py",
-            "sha256": "1f8a5fb41dec698f354d9957f8f0e68bff3638722c241df81a54f8c5c23f6ebe"
+            "sha256": "31da393cb0bf36dc34e3121309b54aaa7e95765e6d34342e940a4acf4ad55a64"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MODULE_EDITOR_MODEL",
