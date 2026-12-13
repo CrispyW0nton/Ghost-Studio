@@ -1,5 +1,14 @@
 # Changes
 
+## 2026-12-13 - Refresh embedded Python files for the Debug build
+
+- Owner: LordVaderCW
+- Intersects: 94b82e50 (2DA text export) and PR #97 (Holocron kit import).
+- Synced the Workflow copy of data_authoring.py with its canonical source to unblock the native build.
+  Refreshed generated package manifests, project lists and resources for files already on main,
+  including the Holocron kit reader in Scene and Tools.
+- Verified the x64 Debug host build, staging of 18 payload DLLs, payload hashes and two 2DA tests.
+
 ## 2026-12-11 - Patcher packages merge instead of replace
 
 - Owner: CrispyW0nton.

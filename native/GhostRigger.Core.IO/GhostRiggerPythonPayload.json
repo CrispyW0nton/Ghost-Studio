@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.IO",
-    "file_count": 60,
+    "file_count": 61,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -33,7 +33,7 @@
             "resource_name": "PYTHON_PAYLOAD_CONVERTERS_MESH_CONVERTER",
             "source_path": "src/converters/mesh_converter.py",
             "packaged_path": "Python/src/converters/mesh_converter.py",
-            "sha256": "66528b0edb365b48a1b63fb5f869e2fa770d774ccc1952db6ebee57ca14ebbb4"
+            "sha256": "14ef934440f9fa137c31ef869bca853faf7b56dacb7cd2bd982c4d48639d762a"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CONVERTERS_NORMAL_MAP",
@@ -118,6 +118,12 @@
             "source_path": "src/core/mdl/mdl_writer.py",
             "packaged_path": "Python/src/core/mdl/mdl_writer.py",
             "sha256": "0f8a66f7d117aa6c84c21cb4b22631a2fe0b0e0d3a2dbb7545e06cb6e44450db"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MDL_MESH_ATTACH",
+            "source_path": "src/core/mdl/mesh_attach.py",
+            "packaged_path": "Python/src/core/mdl/mesh_attach.py",
+            "sha256": "d0472a0f1c9fd56a7e004508270d333ae293513e387266a8e6b8c28cd626ce1b"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MDL_MESH_CHANNEL_PATCH",

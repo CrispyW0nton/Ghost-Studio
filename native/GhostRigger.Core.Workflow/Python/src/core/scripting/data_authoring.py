@@ -400,8 +400,14 @@ class TwoDADocument:
             table.add_row(label, dict(zip(self._headers, values, strict=True)))
         return table
 
-    def to_bytes(self, *, append_only_base: TwoDASnapshot | None = None) -> bytes:
-        """Serialize, optionally retaining duplicate row labels inherited from a base."""
+    def to_bytes(self, *, append_only_base: TwoDASnapshot | None = None, text: bool = False) -> bytes:
+        """Serialize, optionally retaining duplicate row labels inherited from a base.
+
+        ``text=True`` writes ASCII ``2DA V2.0`` instead of binary ``V2.b``. Large loose
+        Override tables (KJA's appearance.2da: ~22,700 rows, more than 65,535 bytes of
+        unique cell strings) can only be written as text, because V2.b cell offsets are
+        uint16.
+        """
         from pykotor.resource.formats.twoda import bytes_2da
 
         inherited_labels = False
@@ -427,10 +433,27 @@ class TwoDADocument:
         encoded = {cell: cell.encode("windows-1252") for cell in unique}
         if any(b"\0" in data for data in encoded.values()):
             raise ValueError("2DA cells cannot contain a NUL byte.")
+        if text:
+            return self._text_v20()
         if sum(len(data) + 1 for data in encoded.values()) > 65535:
             # V2.b addresses cells with uint16 pool offsets; share suffixes before failing.
             return self._compact_binary(encoded)
         return bytes(bytes_2da(self.to_pykotor()))
+
+    def _text_v20(self) -> bytes:
+        """ASCII 2DA V2.0: blank header line, padded columns, "****" for blanks, quotes around whitespace."""
+
+        def token(value: str) -> str:
+            if value == "":
+                return "****"
+            if '"' in value or "\n" in value or "\r" in value:
+                raise ValueError(f"ASCII 2DA cells cannot contain quotes or line breaks: {value!r}")
+            return f'"{value}"' if (" " in value or "\t" in value) else value
+
+        lines = ["2DA V2.0", "", " " * 10 + "  ".join(token(column).ljust(16) for column in self._headers)]
+        for label, row in zip(self._labels, self._rows, strict=True):
+            lines.append(token(label).ljust(10) + "  ".join(token(cell).ljust(16) for cell in row).rstrip())
+        return ("\n".join(lines) + "\n").encode("windows-1252")
 
     def _compact_binary(self, encoded: dict[str, bytes]) -> bytes:
         """Serialize a large V2.b table with shared string suffixes in the uint16 cell pool."""
@@ -452,7 +475,10 @@ class TwoDADocument:
             offsets[value] = terminator - len(raw)
             previous = raw
         if len(pool) > 65535:
-            raise ValueError(f"2DA cell strings need {len(pool)} bytes even with shared suffixes (limit 65535).")
+            raise ValueError(
+                f"2DA cell strings need {len(pool)} bytes even with shared suffixes (limit 65535); "
+                "write ASCII 2DA V2.0 with to_bytes(text=True) instead."
+            )
         indices = array("H", (offsets[cell] for row in self._rows for cell in row))
         if sys.byteorder != "little":
             indices.byteswap()

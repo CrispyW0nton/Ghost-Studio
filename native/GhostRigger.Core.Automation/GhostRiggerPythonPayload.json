@@ -159,7 +159,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_CREATURE_PORT",
             "source_path": "src/kotormcp/tools/creature_port.py",
             "packaged_path": "Python/src/kotormcp/tools/creature_port.py",
-            "sha256": "ac27c856b8a2dec4f84ddf0464e49fc15f8ee33f8e2d8c8914b9ae2e47f875f2"
+            "sha256": "7031e938f257bd1b2bb564973bfe45174441d17334d976d6da45926469db55b6"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_DEBUG_MATERIALS",
@@ -303,7 +303,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_WALKMESH",
             "source_path": "src/kotormcp/tools/walkmesh.py",
             "packaged_path": "Python/src/kotormcp/tools/walkmesh.py",
-            "sha256": "58ef2bbfbba83e494c3178435d1fb71a866020772e7ddd14637946070a4d38af"
+            "sha256": "9ae3f9b992384db7ec0baa4b86e78a117d94d39dd89458b1dd56734de3987a68"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_UTILS_INIT",
