@@ -1,5 +1,16 @@
 # Changes
 
+## 2026-12-13 - Filter large Scene libraries without rebuilding Qt items
+
+- Owner: LordVaderCW
+- Intersects: 5dc8544b (Content Browser module loading and activation).
+- GhostRigger.Core.GUI.Display now serves the Scene Content Browser from a flat Qt model.
+  Search resets the list once. Icons are requested by the view. Replacing rows cancels stale
+  batches and column sorting preserves the selected asset. Updated browser and module tests.
+- Verified the Release host build, staged DLLs and 76 focused tests. In a Python 3.13 Qt test
+  with 18,788 assets and 112,734 accessible cells, narrowing to 11 results dropped from
+  42.9 seconds to 0.035 seconds. The measurement covers filtering, not application startup.
+
 ## 2026-12-13 - Index loose Override resources on demand
 
 - Owner: LordVaderCW
