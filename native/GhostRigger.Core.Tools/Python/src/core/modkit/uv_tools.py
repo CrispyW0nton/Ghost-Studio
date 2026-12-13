@@ -215,6 +215,31 @@ def _pick(doc: UvDocument, command: str, params: dict) -> dict:
     return _select(doc, "select", {"operation": params.get("operation", "replace"), "elements": elements})
 
 
+def uv_tile_state(doc: UvDocument) -> str:
+    """Test triangle vs unit square on both square axes and all triangle edge normals."""
+    state = "missing"
+    for index in doc.active:
+        mesh = doc.meshes[index]
+        uv = mesh.uv[doc.channel]
+        if uv is None or not len(mesh.faces):
+            continue
+        state = "outside"
+        triangles = uv[mesh.faces] - 0.5
+        candidates = ((triangles.min(axis=1) <= 0.5) & (triangles.max(axis=1) >= -0.5)).all(axis=1)
+        if not candidates.any():
+            continue
+        triangles = triangles[candidates]
+        if (np.abs(triangles) <= 0.5).all(axis=2).any():
+            return "visible"
+        edges = np.roll(triangles, -1, axis=1) - triangles
+        normals = np.stack((-edges[:, :, 1], edges[:, :, 0]), axis=2)
+        radius = 0.5 * np.abs(normals).sum(axis=2)
+        projections = triangles @ normals.transpose(0, 2, 1)
+        if ((projections.min(axis=1) <= radius) & (projections.max(axis=1) >= -radius)).all(axis=1).any():
+            return "visible"
+    return state
+
+
 def _frame(doc: UvDocument, tile: bool) -> dict:
     if tile:
         return {"center": (0.5, 0.5), "zoom": 1.0}

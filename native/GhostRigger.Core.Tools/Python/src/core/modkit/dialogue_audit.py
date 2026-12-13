@@ -43,10 +43,15 @@ class DialogueLibrary:
         self.talktable: TalkTable | None = None
         self.module_dir: Path | None = None
         self.lips_dir: Path | None = None
+        self.music: dict[str, Path] = {}
         if folder and folder.is_dir():
             paths = {path.name.casefold(): path for path in folder.iterdir()}
             self.module_dir = paths.get("modules")
             self.lips_dir = paths.get("lips")
+            music = paths.get("streammusic")
+            if music and music.is_dir():
+                self.music = {p.stem.casefold(): p for p in music.iterdir()
+                              if p.suffix.casefold() in {".wav", ".mp3"} and p.is_file()}
             if tlk := paths.get("dialog.tlk"):
                 self.talktable = TalkTable(tlk)
         self.install = install
@@ -155,6 +160,12 @@ class DialogueLibrary:
                 result.append(source)
         return result
 
+    def music_bytes(self, source: DialogueSource, name: str) -> bytes | None:
+        if self.install and any(f"{name.casefold()}:{kind}" in self.install._override for kind in (RES_WAV, RES_MP3)):
+            return self.resource(source, name, ResourceType.WAV)
+        track = self.music.get(name.casefold())
+        return track.read_bytes() if track else self.resource(source, name, ResourceType.WAV)
+
     def resource(self, source: DialogueSource, name: str, kind: ResourceType) -> bytes | None:
         if not name:
             return None
@@ -228,6 +239,8 @@ def audit_dialogue(
             findings.append(Finding(key, "Missing voice", voice))
         elif not voice and key.startswith("E") and node.text.strip() and not node.text.startswith("<TLK "):
             findings.append(Finding(key, "Missing voice", "No voice reference on this spoken entry."))
+        if node.sound and node.voice and node.sound != node.voice and not exists(node.sound, ResourceType.WAV):
+            findings.append(Finding(key, "Missing secondary sound", node.sound))
         if voice and not exists(voice, ResourceType.LIP):
             findings.append(Finding(key, "Missing LIP", voice))
         speaker = resref(node.struct.acquire("Speaker", ""))

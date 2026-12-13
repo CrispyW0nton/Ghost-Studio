@@ -15,11 +15,13 @@ from src.core.modkit.cutscene_player import (
 )
 from src.core.modkit.dialogue_audit import DialogueLibrary, DialogueSource, audit_dialogue
 from src.core.modkit.dialogue_sim import Conditions, Dialogue, build_route, decompile_conditions
+from src.core.modkit.sequence_cues import read_cues, schedule, write_cues
 from src.core.modkit.wave_audio import normalize_audio
 from src.gui.modkit import ui
 from src.gui.modkit.audio_player import AudioPlayer
 from src.gui.modkit.cutscene_stage import CutsceneStage
 from src.gui.modkit.graph_canvas import EdgeSpec, GraphCanvas, NodeSpec
+from src.gui.modkit.sequence_preview import AudioLane, edit_cues
 from src.gui.modkit.timeline_view import Shot, TimelineView
 
 _FIELDS = (
@@ -60,8 +62,11 @@ class SequencesPage(QtWidgets.QWidget):
         self._audio_cache: dict[str, bytes | None] = {}
         self._audio_pending: set[str] = set()
         self._preview_audio = ""
-        self._playing = ""
-        self._audio_offset = 0
+        self._cues = ()
+        self._cue_dirty = False
+        self._schedule = ()
+        self._lanes = {name: AudioLane(self, gain, lambda text: ctx.toast(text, "warning"))
+                       for name, gain in (("Voice", 1.0), ("Sound", 0.65), ("Music", 0.35))}
         self._waiting = ""
         self._started_at = 0.0
         self._playback_rate = 1.0
@@ -138,7 +143,6 @@ class SequencesPage(QtWidgets.QWidget):
         self.title = ui.label("Nothing selected", "heading")
         self.line = ui.label("", wrap=True)
         self.player = AudioPlayer()
-        self.player._player.durationChanged.connect(self._audio_ready, QtCore.Qt.ConnectionType.QueuedConnection)
         self.branches = QtWidgets.QListWidget()
         self.branches.setWordWrap(True)
         self.branches.setMaximumHeight(170)
@@ -148,6 +152,11 @@ class SequencesPage(QtWidgets.QWidget):
         body_ = self.inspector.body
         for widget in (self.title, self.line, self.player, ui.label("NEXT, CLICK TO CHOOSE", "eyebrow"), self.branches):
             body_.addWidget(widget)
+        body_.addWidget(ui.button_row([
+            ui.button("Preview cues…", self._edit_cues, tip="Time sound, music, lighting and effects from this line"),
+            ui.button("Load cues…", self._load_cues, tip="Open a Ghost Studio preview JSON for this conversation"),
+            ui.button("Save cues…", self._save_cues, tip="Export the preview tracks separately from the game dialogue"),
+        ]))
         body_.addWidget(ui.label("SETTINGS", "eyebrow"))
         body_.addWidget(self.table, 1)
         body.addWidget(ui.splitter(left, self.tabs, self.inspector, sizes=(280, 900, 400)), 1)
@@ -218,6 +227,9 @@ class SequencesPage(QtWidgets.QWidget):
         self._open(DialogueSource(Path(path).stem, path=Path(path)))
 
     def _open(self, source: DialogueSource) -> None:
+        if not self._may_replace_cues():
+            return
+        self._stop()
         library, game = self.library, self.game.currentText()
         self._opening += 1
         request = self._opening
@@ -228,15 +240,16 @@ class SequencesPage(QtWidgets.QWidget):
             seconds, audio, durations = {}, {}, {}
             remaining = _AUDIO_CACHE_BYTES
             for key, node in dialogue.nodes.items():
-                sound = node.voice or node.sound
-                if sound and sound not in durations:
-                    data = library.resource(source, sound, ResourceType.WAV)
-                    clip = normalize_audio(data) if data else None
-                    durations[sound] = clip.seconds if clip else 0.0
-                    if not data or len(data) <= remaining:
-                        audio[sound] = data
-                        remaining -= len(data or b"")
-                if duration := durations.get(sound):
+                for sound in (node.voice, node.sound):
+                    if sound and sound not in durations:
+                        data = library.resource(source, sound, ResourceType.WAV)
+                        clip = normalize_audio(data) if data else None
+                        durations[sound] = clip.seconds if clip else 0.0
+                        if not data or len(data) <= remaining:
+                            audio[sound] = data
+                            remaining -= len(data or b"")
+                duration = max(durations.get(node.voice, 0), durations.get(node.sound, 0))
+                if duration:
                     seconds[key] = duration
             return dialogue, Conditions(scripts), seconds, audio
 
@@ -244,6 +257,7 @@ class SequencesPage(QtWidgets.QWidget):
             if request != self._opening or game != self.game.currentText():
                 return
             self._stop()
+            self._cues, self._cue_dirty = (), False
             self.source = source
             self._dialogue_library = library
             self.dialogue, self.conditions, self.seconds, self._audio_cache = result
@@ -277,6 +291,10 @@ class SequencesPage(QtWidgets.QWidget):
             self.dialogue, self.route, self.seconds, scene=scene, dialogue_name=self.source.name,
             camera_model=self.stage.camera_model, added_cameras=cameras, stunt_actors=self.stage.stunt_actors,
         )
+        self._schedule = schedule(self._plan.shots, self._cues)
+        by_node = {}
+        for cue in self._schedule:
+            by_node.setdefault(cue.node, []).append(cue)
         shots = []
         for shot in self._plan.shots:
             node = shot.node
@@ -291,12 +309,16 @@ class SequencesPage(QtWidgets.QWidget):
             tracks = {
                 "Camera": camera,
                 "Line": f"{node.speaker}: {node.text}" if node.text else "",
-                "Voice": node.voice or node.sound,
                 "Animation": ", ".join(animations),
-                "Script": ", ".join(node.scripts),
+                "Script": "Skipped · " + ", ".join(node.scripts) if node.scripts else "",
                 "Fade": {1: "Fade in", 2: "Fade out", 3: "Hold colour"}.get(shot.fade_type, ""),
             }
-            shots.append(Shot(node.key, shot.start, shot.duration, tracks))
+            spans = {}
+            for cue in by_node.get(node.key, ()):
+                if shot.start <= cue.start < shot.start + shot.duration:
+                    tracks[cue.track] = cue.value
+                    spans[cue.track] = (cue.start, cue.end - cue.start)
+            shots.append(Shot(node.key, shot.start, shot.duration, tracks, spans))
         self.timeline.set_shots(shots)
         self.script.blockSignals(True)
         self.script.clear()
@@ -307,6 +329,7 @@ class SequencesPage(QtWidgets.QWidget):
         self.state.setText(
             f"{self.source.name} · {len(self.dialogue.nodes)} lines · {self._plan.duration:.0f} s"
             + (" · Edited" if self.edited else "")
+            + (" · Unsaved preview cues" if self._cue_dirty else "")
         )
         if self.node not in self.dialogue.nodes:
             self.node = shots[0].key if shots else ""
@@ -364,12 +387,11 @@ class SequencesPage(QtWidgets.QWidget):
             self.ctx.toast("That reply is blocked by the preview conditions.", "warning")
             return
         waiting = key == self._waiting
-        if waiting:
-            self._waiting = ""
-            self.stage.set_choices([])
+        resume = waiting or self._timer.isActive()
+        self._stop()
         self.choices[key] = index
         self._rebuild()
-        if waiting:
+        if resume:
             target = step.branches[index].target
             next_shot = next((shot for shot in self.timeline.shots if shot.key == target), None)
             if next_shot:
@@ -388,7 +410,7 @@ class SequencesPage(QtWidgets.QWidget):
             self._display_position(0.0)
         self._started_at = self.timeline.time
         self._playback_rate = self.stage.rate
-        self._playing = ""
+        self.player.stop()
         self._clock.start()
         self._timer.start()
         self.play_button.setText("Pause")
@@ -398,8 +420,8 @@ class SequencesPage(QtWidgets.QWidget):
     def _stop(self) -> None:
         self._timer.stop()
         self.player.stop()
-        self._playing = ""
-        self._audio_offset = 0
+        for lane in self._lanes.values():
+            lane.stop()
         self._waiting = ""
         self.stage.set_choices([])
         self.play_button.setText("Play")
@@ -426,8 +448,8 @@ class SequencesPage(QtWidgets.QWidget):
             if self.stage.loop.isChecked():
                 self._started_at, seconds = 0.0, 0.0
                 self._clock.restart()
-                self.player.stop()
-                self._playing = ""
+                for lane in self._lanes.values():
+                    lane.stop()
             else:
                 self._stop()
         self._display_position(seconds, select=True)
@@ -444,15 +466,21 @@ class SequencesPage(QtWidgets.QWidget):
         frame = self._plan.frame(seconds) if (select or self.stage.isVisible()) else None
         if select and frame:
             self._select(frame.shot.node.key)
+        if self.stage.isVisible():
+            active = self._active_cues()
+            self.stage.set_cues(*(active[name].value if name in active else "" for name in ("Lighting", "Effect")))
         self.stage.present(frame)
 
     def _update_speed(self) -> None:
         self._started_at = self.timeline.time
         self._playback_rate = self.stage.rate
         self._clock.restart()
-        self.player._player.setPlaybackRate(self._playback_rate)
+        if self._timer.isActive():
+            self._play_audio()
 
     def _stage_changed(self) -> None:
+        for lane in self._lanes.values():
+            lane.stop()
         old = self.timeline.shot_at(self.timeline.time)
         offset = self.timeline.time - old.start if old else 0.0
         self._rebuild()
@@ -477,32 +505,78 @@ class SequencesPage(QtWidgets.QWidget):
             self._audio_pending.discard(sound)
             if self._preview_audio == sound:
                 self.player.load(payload)
-                if self._timer.isActive():
-                    self._play_audio()
 
         self.ctx.run_task("Load voice", lambda: library.resource(source, sound, ResourceType.WAV),
                           loaded, lambda _message: loaded(None))
 
-    def _play_audio(self) -> None:
-        shot = self.timeline.shot_at(self.timeline.time)
-        if not shot or self._playing == shot.key:
-            return
-        node = self.dialogue.nodes[shot.key]
-        sound = node.voice or node.sound
-        if self._preview_audio != sound or (sound in self._audio_pending and not self.player.clip):
-            return
-        self._playing = shot.key
-        if self.player.clip:
-            self._audio_offset = round((self.timeline.time - shot.start) * 1000)
-            self.player.stop()
-            self.player._player.setPlaybackRate(self._playback_rate)
-            self._audio_ready(self.player._player.duration())
-            self.player.play()
+    def _active_cues(self):
+        return {cue.track: cue for cue in self._schedule if cue.start <= self.timeline.time < cue.end}
 
-    def _audio_ready(self, duration: int) -> None:
-        if self._audio_offset and duration > 0 and self._timer.isActive():
-            offset, self._audio_offset = self._audio_offset, 0
-            self.player._player.setPosition(min(duration, offset))
+    def _load_clip(self, cue, ready):
+        library, source = self._dialogue_library, self.source
+        cached = self._audio_cache
+
+        def load():
+            if cue.track == "Music":
+                data = library.music_bytes(source, cue.value)
+            elif cue.value in cached:
+                data = cached[cue.value]
+            else:
+                data = library.resource(source, cue.value, ResourceType.WAV)
+            return normalize_audio(data) if data else None
+
+        self.ctx.run_task("Load " + cue.track, load, ready, lambda _message: ready(None))
+
+    def _play_audio(self) -> None:
+        active = self._active_cues()
+        for name, lane in self._lanes.items():
+            lane.sync(active.get(name), self.timeline.time, self._playback_rate, self._load_clip)
+
+    def _may_replace_cues(self):
+        return not self._cue_dirty or QtWidgets.QMessageBox.question(
+            self, "Unsaved preview cues", "Discard your unsaved preview cues?",
+            defaultButton=QtWidgets.QMessageBox.StandardButton.No) == QtWidgets.QMessageBox.StandardButton.Yes
+
+    def _edit_cues(self):
+        if not self.node:
+            return
+        self._stop()
+        shot = next((s for s in self._plan.shots if s.node.key == self.node), None)
+        result = edit_cues(self, self.dialogue.nodes[self.node], shot.duration if shot else None, self._cues)
+        if result is not None and result != self._cues:
+            self._cues, self._cue_dirty = result, True
+            self._rebuild()
+
+    def _load_cues(self):
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Open preview cues", "", "Preview cues (*.json)")
+        if not path or not self._may_replace_cues():
+            return
+        try:
+            cues = read_cues(Path(path).read_bytes(), self._dialogue_library.game, self.source, self.dialogue.nodes)
+        except (ValueError, OSError, TypeError) as exc:
+            self.ctx.toast(f"Could not load cues. {exc}", "error")
+            return
+        self._stop()
+        self._cues, self._cue_dirty = cues, False
+        self._rebuild()
+
+    def _save_cues(self):
+        start = self.ctx.saved_dir("Sequences") / f"{self.source.name}.cues.json"
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Export preview cues", str(start), "Preview cues (*.json)")
+        if not path:
+            return
+        target = Path(path).resolve()
+        if target.suffix.casefold() != ".json" or self._protected(target):
+            self.ctx.toast("Choose a JSON file outside game and save folders.", "warning")
+            return
+        output = QtCore.QSaveFile(str(target))
+        data = write_cues(self._dialogue_library.game, self.source, self._cues)
+        if not output.open(QtCore.QIODevice.OpenModeFlag.WriteOnly) or output.write(data) != len(data) or not output.commit():
+            self.ctx.toast(f"Could not export cues. {output.errorString()}", "error")
+            return
+        self._cue_dirty = False
+        self.ctx.toast(f"Saved preview cues to {target.name}.", "success")
+        self._rebuild()
 
     # -- graph and checks --------------------------------------------------------
 
@@ -564,6 +638,7 @@ class SequencesPage(QtWidgets.QWidget):
         QtCore.QTimer.singleShot(0, self._reparse)
 
     def _reparse(self) -> None:
+        self._stop()
         self.dialogue = self._dialogue_library.parse(self.dialogue.to_bytes())
         self._rebuild()
 
@@ -591,6 +666,11 @@ class SequencesPage(QtWidgets.QWidget):
         self._rebuild()
         self.ctx.toast(f"Added camera {placement.camera_id} to {self.node}. Save the camera bundle to export it.", "success")
 
+    def _protected(self, destination):
+        return (any(root and destination.is_relative_to(root.resolve()) for root in self.ctx.game_dirs().values())
+                or any((folder / sg.INFO).is_file() or (folder / sg.ARCHIVE).is_file()
+                       for folder in destination.parents))
+
     def _save(self) -> None:
         git, dialogue, name, area = self._camera_git, self.dialogue, self.source.name, self._camera_area
         extension = ".zip" if git is not None else ".dlg"
@@ -603,10 +683,7 @@ class SequencesPage(QtWidgets.QWidget):
         if destination.suffix.casefold() != extension:
             self.ctx.toast(f"Use a {extension} filename for this copy.", "warning")
             return
-        inside_game = any(root and destination.is_relative_to(root.resolve()) for root in self.ctx.game_dirs().values())
-        inside_save = any((folder / sg.INFO).is_file() or (folder / sg.ARCHIVE).is_file()
-                          for folder in destination.parents)
-        if inside_game or inside_save:
+        if self._protected(destination):
             self.ctx.toast("Choose a folder outside game installations and saved games.", "warning")
             return
         try:

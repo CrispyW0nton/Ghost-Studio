@@ -1,5 +1,21 @@
 # Changes
 
+## 2026-12-13 - Installer row links, large 2DA copies, UV framing and sequence previews
+
+- Owner: LordVaderCW
+- Intersects: PR #91 (claude/patcher-merges), PR #88 (claude/map-studio-simple, UVs and
+  sequences) and 94b82e50 (2DA text export).
+- In GhostRigger.Core.Tools, resolve recognized references to new 2DA rows with shared
+  2DAMEMORY tokens. Order dependent tables and report unresolved links before writing.
+  Preserve text 2DAs when editing loose copies and verify every exported cell on reload.
+- In GhostRigger.Core.GUI.Display and Tools, frame off-tile UVs without moving vertices.
+  Preview dialogue voice, sound and music together, with timed lighting and screen effects
+  on the ModernGL stage. Save cue timing in separate JSON files. Game scripts stay inactive.
+- Verified 28 focused tests, the x64 Debug host and all 18 staged payload DLLs. Installed
+  temporary packages using K1 and K2 retail tables with simulated prior mods. Checked a
+  22,401-row Override table, off-tile UVs, branch changes and muted three-track playback.
+  Opened a K2 dialogue and K1 UVs in the Debug host. No game files were modified.
+
 ## 2026-12-13 - Module Editor skips uncached game texture thumbnails
 
 - Owner: LordVaderCW

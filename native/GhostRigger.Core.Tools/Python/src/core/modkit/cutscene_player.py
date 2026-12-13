@@ -621,8 +621,6 @@ def build_cutscene_plan(
             notes.append("Wait flags use the preview timing policy.")
         if node.scripts:
             notes.append("Dialogue scripts are skipped during playback.")
-        if node.voice and node.sound and node.voice != node.sound:
-            notes.append(f"Secondary sound {node.sound} is omitted while voice plays.")
         fade_color = tuple(values.get("FadeColor", (0.0, 0.0, 0.0)))
         fade_type = int(values.get("FadeType", 0))
         if fade_type not in (0, 1, 2, 3):

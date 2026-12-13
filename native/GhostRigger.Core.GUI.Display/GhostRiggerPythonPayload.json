@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.GUI.Display",
-    "file_count": 358,
+    "file_count": 359,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -675,7 +675,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_CUTSCENE_STAGE",
             "source_path": "src/gui/modkit/cutscene_stage.py",
             "packaged_path": "Python/src/gui/modkit/cutscene_stage.py",
-            "sha256": "eaee3e05f603f6bcc6452b4bcdafa859f30a055272987fa5a19aaac31fd9c892"
+            "sha256": "5c8d1d8ff856e98239e2fb51fa4b0f2a4ee339c3ab5ee668bc112f90c2e44379"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_GRAPH_CANVAS",
@@ -747,7 +747,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_RESOURCES_PAGE",
             "source_path": "src/gui/modkit/resources_page.py",
             "packaged_path": "Python/src/gui/modkit/resources_page.py",
-            "sha256": "bce384d349c8bcabe42309e869e7019885f806c4978fd5fa17f98644827dd3f3"
+            "sha256": "0b782412f01fb45ad8d5f539a27ae07eb10e4b3b0e18b72737f54a61ccaa4227"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_RULES_PAGE",
@@ -762,16 +762,22 @@
             "sha256": "f8bc9dc21f289db10669fbd4b81fe8cd2616527f263689189246471ab71c1419"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_SEQUENCE_PREVIEW",
+            "source_path": "src/gui/modkit/sequence_preview.py",
+            "packaged_path": "Python/src/gui/modkit/sequence_preview.py",
+            "sha256": "79e1c9db2958b3c35dfb9697246e5014e1957c1cffd927b2d8815c54f44b3afd"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_SEQUENCES_PAGE",
             "source_path": "src/gui/modkit/sequences_page.py",
             "packaged_path": "Python/src/gui/modkit/sequences_page.py",
-            "sha256": "9bc7ba4eeb7a7768efdb521a3e21984e21a1981f817dcf9acc16b62066a7fe61"
+            "sha256": "b5fc652b5d6883ff4fbf4a9b664038d310fc607a553e892dfc6a58551cc806a3"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_TIMELINE_VIEW",
             "source_path": "src/gui/modkit/timeline_view.py",
             "packaged_path": "Python/src/gui/modkit/timeline_view.py",
-            "sha256": "84cde11400c9a8b4693a7b26a980e413f8129b432c4212d73a672c6ef1083954"
+            "sha256": "3ba9c925a8d1d13030493c08cb1c0fafa155604608c282ed1f91e86361309047"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_UI",
@@ -789,7 +795,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_UV_PAGE",
             "source_path": "src/gui/modkit/uv_page.py",
             "packaged_path": "Python/src/gui/modkit/uv_page.py",
-            "sha256": "e63b8bf3e84d566cebe616a5e74640d32b3cc0c54ae89ced10a1c4474fc7ad11"
+            "sha256": "b515caf87e37707ffdd0a63aa00b294b8d49d02f7146ae2f0a6af27f829ca499"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_WORKSPACE_SHELL",

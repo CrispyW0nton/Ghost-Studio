@@ -102,6 +102,7 @@ PYTHON_PAYLOAD_CORE_MODKIT_RESOURCE_COMPARE RCDATA "Python/src/core/modkit/resou
 PYTHON_PAYLOAD_CORE_MODKIT_RESOURCE_INDEX RCDATA "Python/src/core/modkit/resource_index.py"
 PYTHON_PAYLOAD_CORE_MODKIT_RPG_DATA RCDATA "Python/src/core/modkit/rpg_data.py"
 PYTHON_PAYLOAD_CORE_MODKIT_SAVE_GAME RCDATA "Python/src/core/modkit/save_game.py"
+PYTHON_PAYLOAD_CORE_MODKIT_SEQUENCE_CUES RCDATA "Python/src/core/modkit/sequence_cues.py"
 PYTHON_PAYLOAD_CORE_MODKIT_TSLPATCHER_PACKAGE RCDATA "Python/src/core/modkit/tslpatcher_package.py"
 PYTHON_PAYLOAD_CORE_MODKIT_UV_DOCUMENT RCDATA "Python/src/core/modkit/uv_document.py"
 PYTHON_PAYLOAD_CORE_MODKIT_UV_TOOLS RCDATA "Python/src/core/modkit/uv_tools.py"

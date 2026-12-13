@@ -8,6 +8,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 TRACKS = (
     ("Camera", "#63B3ED"), ("Line", "#4FD1C5"), ("Voice", "#48BB78"), ("Animation", "#A78BFA"),
+    ("Sound", "#4FD1C5"), ("Music", "#A78BFA"), ("Lighting", "#E0B04B"), ("Effect", "#63B3ED"),
     ("Script", "#E0B04B"), ("Fade", "#F56565"),
 )
 _LABEL, _RULER, _ROW = 92, 26, 40
@@ -19,6 +20,7 @@ class Shot:
     start: float
     seconds: float
     tracks: dict[str, str] = field(default_factory=dict)
+    spans: dict[str, tuple[float, float]] = field(default_factory=dict)
 
 
 class TimelineView(QtWidgets.QWidget):
@@ -79,11 +81,12 @@ class TimelineView(QtWidgets.QWidget):
             painter.drawLine(QtCore.QPointF(x, 0), QtCore.QPointF(x, self.height()))
         fits = QtGui.QFontMetrics(self.font())
         for shot in self.shots:
-            x, width = _LABEL + shot.start * self.scale, max(3.0, shot.seconds * self.scale - 2)
             for row, (name, colour) in enumerate(TRACKS):
                 value = shot.tracks.get(name)
                 if not value:
                     continue
+                start, seconds = shot.spans.get(name, (shot.start, shot.seconds))
+                x, width = _LABEL + start * self.scale, max(3.0, seconds * self.scale - 2)
                 block = QtCore.QRectF(x, _RULER + row * _ROW + 5, width, _ROW - 10)
                 fill = QtGui.QColor(colour)
                 fill.setAlpha(150 if shot.key == self.selected else 70)
