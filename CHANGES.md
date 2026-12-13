@@ -1,5 +1,15 @@
 # Changes
 
+## 2026-12-13 - Bound the Windows accessibility scan of the Scene library
+
+- Owner: LordVaderCW
+- Intersects: 49909b8f (Scene asset model).
+- GhostRigger.Core.GUI.Display exposes the first 200 results and fetches more on scroll.
+  Search and sorting still cover the full list. Updating the count and changing the filter
+  no longer require Windows accessibility to inspect all six cells of every asset.
+- Verified 76 focused tests and the Release build. The 18,788-row Qt fixture exposed 2,406
+  accessible cells at first paint, down from 112,734. A search outside the first batch passed.
+
 ## 2026-12-13 - Filter large Scene libraries without rebuilding Qt items
 
 - Owner: LordVaderCW

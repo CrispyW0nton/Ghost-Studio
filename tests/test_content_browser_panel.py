@@ -1981,6 +1981,13 @@ def test_content_browser_large_library_filters_without_creating_items(monkeypatc
     panel._apply_filter()
     view = panel.asset_view
     model = view.model()
+    assert len(panel.visible_assets()) == 19000
+    assert model.rowCount() == model.batch
+    assert model.canFetchMore()
+    model.fetchMore()
+    assert model.rowCount() == model.batch * 2
+    while model.canFetchMore():
+        model.fetchMore()
     assert model.rowCount() == 19000
     assert len(icons) < 100
     view.setCurrentIndex(model.index(18123, 1))
@@ -1993,8 +2000,12 @@ def test_content_browser_large_library_filters_without_creating_items(monkeypatc
     assert [a.name for a in panel.visible_assets()] == ["m18534"]
     assert panel.selected_asset() is None
     panel.search_edit.clear()
-    assert model.rowCount() == 19000
+    assert len(panel.visible_assets()) == 19000
+    assert model.rowCount() == model.batch
     assert model.index(0, 1).data() == "m18999"
+    panel.search_edit.setText("m00001")
+    assert model.rowCount() == 1
+    assert model.index(0, 1).data() == "m00001"
     panel.search_edit.setText("absent")
     assert model.rowCount() == 0
     panel.close()

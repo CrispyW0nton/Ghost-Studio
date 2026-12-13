@@ -540,16 +540,28 @@ def descriptor_from_animation_entry(entry: dict) -> ContentAssetDescriptor:
 class _AssetModel(QtCore.QAbstractTableModel):
     """Keep descriptors in memory. Qt requests only the cells it needs."""
 
+    batch = 200
     headers = ("Display Name", "Asset Name", "Type", "Game", "Category", "Meta")
 
     def __init__(self, parent):
         super().__init__(parent)
         self.assets = []
+        self._exposed = 0
         self._column = 0
         self._descending = False
 
     def rowCount(self, parent=QtCore.QModelIndex()):
-        return 0 if parent.isValid() else len(self.assets)
+        return 0 if parent.isValid() else self._exposed
+
+    def canFetchMore(self, parent=QtCore.QModelIndex()):
+        return not parent.isValid() and self._exposed < len(self.assets)
+
+    def fetchMore(self, parent=QtCore.QModelIndex()):
+        if self.canFetchMore(parent):
+            end = min(self._exposed + self.batch, len(self.assets))
+            self.beginInsertRows(parent, self._exposed, end - 1)
+            self._exposed = end
+            self.endInsertRows()
 
     def columnCount(self, parent=QtCore.QModelIndex()):
         return 0 if parent.isValid() else len(self.headers)
@@ -588,6 +600,9 @@ class _AssetModel(QtCore.QAbstractTableModel):
         assets.sort(key=lambda asset: self._text(asset, self._column).casefold(), reverse=self._descending)
         self.beginResetModel()
         self.assets = assets
+        # Windows accessibility can enumerate every cell even with an offscreen
+        # view. Let Qt fetch additional rows on scroll, keeping search global.
+        self._exposed = min(len(assets), self.batch)
         self.endResetModel()
 
     def sort(self, column, order=QtCore.Qt.AscendingOrder):
@@ -596,11 +611,20 @@ class _AssetModel(QtCore.QAbstractTableModel):
         self._column = column
         self._descending = order == QtCore.Qt.DescendingOrder
         if self.assets:
+            ordered = sorted(self.assets, key=lambda asset: self._text(asset, column).casefold(),
+                             reverse=self._descending)
+            positions = {id(asset): row for row, asset in enumerate(ordered)}
+            current = self.parent().asset_view.currentIndex()
+            if current.isValid():
+                target = positions[id(self.assets[current.row()])]
+                if target >= self._exposed:
+                    self.beginInsertRows(QtCore.QModelIndex(), self._exposed, target)
+                    self._exposed = target + 1
+                    self.endInsertRows()
             self.layoutAboutToBeChanged.emit()
             old = self.persistentIndexList()
             keys = [(id(self.assets[idx.row()]), idx.column()) for idx in old]
-            self.assets.sort(key=lambda asset: self._text(asset, column).casefold(), reverse=self._descending)
-            positions = {id(asset): row for row, asset in enumerate(self.assets)}
+            self.assets = ordered
             self.changePersistentIndexList(old, [self.index(positions[key], col) for key, col in keys])
             self.layoutChanged.emit()
 
@@ -1391,7 +1415,7 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
             )
         ]
         self._asset_model.replace(filtered)
-        self.count_label.setText(f"{len(filtered)} asset(s) shown")
+        self.count_label.setText(f"{len(filtered)} matching asset(s)")
         self._update_details()
 
     def _asset_matches_filters(

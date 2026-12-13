@@ -1017,7 +1017,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_PANELS_QT_CONTENT_BROWSER_PANEL",
             "source_path": "src/gui/panels/qt_content_browser_panel.py",
             "packaged_path": "Python/src/gui/panels/qt_content_browser_panel.py",
-            "sha256": "e13c91dc18f05ad64d683b5d77c778ddab55e2c32ad4fa4332098bc1199a5e71"
+            "sha256": "919a03513886ea3b6bc72542ce36a36576abb12188da0ddc8ff57231e5c129b6"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_PANELS_QT_DIAGNOSTICS_PANEL",
