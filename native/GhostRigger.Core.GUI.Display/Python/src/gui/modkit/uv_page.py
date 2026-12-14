@@ -13,7 +13,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from src.core.geometry.model_data import GameVersion, KotorModel, ModelNode
 from src.core.geometry.vertex_space import VertexSpace
 from src.core.modkit.uv_document import UvDocument
-from src.core.modkit.uv_tools import UV_COMMANDS, run_uv_command
+from src.core.modkit.uv_tools import UV_COMMANDS, run_uv_command, uv_tile_state
 from src.gui.modkit import ui
 from src.gui.modkit.context import StudioContext
 from src.gui.modkit.uv_canvas import UvCanvas
@@ -391,7 +391,7 @@ class UvPage(QtWidgets.QWidget):
                 item.setSelected(i in self.document.active)
         self._filter_meshes(self.mesh_filter.text())
         self._refresh_view()
-        self.canvas.frame_tile()
+        self._frame_source()
         self._set_background()
         self._update_controls()
         self._refresh_texture()
@@ -481,6 +481,8 @@ class UvPage(QtWidgets.QWidget):
             note = f"{names[0]} · Preview unavailable. Using checker."
         else:
             note = "0–1 UV tile · Wheel zooms, middle-drag pans"
+        if self.document and self.document.active and self._tile_state == "outside":
+            note = "UVs outside 0–1 · F frames the layout · 0–1 tile returns to the texture"
         self.view_note.setText(note if self.document and self.document.active else "")
 
     def _fill_checks(self) -> None:
@@ -500,9 +502,16 @@ class UvPage(QtWidgets.QWidget):
         if faces:
             self._command("select_issue", {"faces": faces}, frame=key != "missing")
 
+    def _frame_source(self) -> None:
+        if self._tile_state == "outside":
+            self.canvas.frame()
+        else:
+            self.canvas.frame_tile()
+
     def _refresh_view(self) -> None:
         doc = self.document
         self._fill_checks()
+        self._tile_state = uv_tile_state(doc) if doc is not None else "missing"
         self.canvas.set_document(doc, self._report)
         self._update_background_caption()
         if doc is None:
@@ -510,8 +519,7 @@ class UvPage(QtWidgets.QWidget):
         elif not doc.active:
             self.work.setCurrentWidget(self.empty_mesh)
         else:
-            has_uv = any(doc.meshes[i].uv[doc.channel] is not None for i in doc.active)
-            self.work.setCurrentWidget(self.canvas if has_uv else self.empty_uv)
+            self.work.setCurrentWidget(self.empty_uv if self._tile_state == "missing" else self.canvas)
         self._update_summary()
 
     def _update_summary(self) -> None:
@@ -578,6 +586,7 @@ class UvPage(QtWidgets.QWidget):
             self._refresh_view()
             self._update_controls()
             if key in ("channel", "meshes"):
+                self._frame_source()
                 self._refresh_texture()
 
         self._run(UV_COMMANDS[key]["label"], task, done)

@@ -211,7 +211,7 @@ class KotorInstallation:
         self._bif_index: Dict[int, _BifIndex] = {}       # bif_file_idx → _BifIndex
         self._key_map: Dict[str, Tuple[int, int]] = {}   # _res_key → (bif_idx, var_idx)
         self._erf_list: List[_ErfIndex] = []             # texture ERFs, priority order
-        self._override: Dict[str, bytes] = {}            # Override/ files (pre-loaded)
+        self._override: Dict[str, str] = {}              # resource key to loose file path
 
         t0 = time.time()
         self._index_key()
@@ -313,25 +313,20 @@ class KotorInstallation:
             self._erf_list.append(_ErfIndex(path))
 
     def _index_override(self):
-        """Pre-load small Override/ files into memory."""
-        ovr_dir = os.path.join(self.game_dir, 'Override')
-        if not os.path.isdir(ovr_dir):
-            return
+        """Index paths only. A modded Override can contain many GB of textures."""
+        folder = os.path.abspath(os.path.join(self.game_dir, 'Override'))
         try:
-            for fname in os.listdir(ovr_dir):
-                path = os.path.join(ovr_dir, fname)
-                if not os.path.isfile(path):
-                    continue
-                try:
-                    base, ext = os.path.splitext(fname.lower())
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    base, ext = os.path.splitext(entry.name.lower())
                     res_type = EXT_TO_TYPE.get(ext.lstrip('.'))
                     if res_type is None:
                         continue
-                    with open(path, 'rb') as f:
-                        data = f.read()
-                    self._override[_res_key(base, res_type)] = data
-                except Exception:
-                    pass
+                    try:
+                        if entry.is_file():
+                            self._override[_res_key(base, res_type)] = entry.path
+                    except OSError:
+                        continue
         except OSError:
             pass
 
@@ -349,9 +344,14 @@ class KotorInstallation:
         k = _res_key(name, res_type)
 
         # 1. Override
-        data = self._override.get(k)
-        if data is not None:
-            return data
+        override = self._override.get(k)
+        if override is not None:
+            try:
+                with open(override, 'rb') as stream:
+                    return stream.read()
+            except OSError:
+                # A removed or unreadable loose file no longer shadows the archives.
+                log.debug("Cannot read Override file %s", override, exc_info=True)
 
         # 2. ERF texture packs (for TPC/TGA textures)
         if res_type in (RES_TPC, RES_TGA, RES_TXI):

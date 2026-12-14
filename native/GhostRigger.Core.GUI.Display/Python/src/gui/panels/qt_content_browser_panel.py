@@ -537,19 +537,96 @@ def descriptor_from_animation_entry(entry: dict) -> ContentAssetDescriptor:
     )
 
 
-class QtContentAssetItem(QtWidgets.QTreeWidgetItem):
-    def __init__(self, asset: ContentAssetDescriptor):
-        model_or_meta = str(asset.metadata.get("model") or asset.metadata.get("area") or asset.category or "")
-        super().__init__([
-            asset.display_name or asset.name,
-            asset.name,
-            asset.asset_type,
-            asset.game,
-            asset.category,
-            model_or_meta,
-        ])
-        self.asset = asset
-        self.setData(0, QtCore.Qt.UserRole, asset)
+class _AssetModel(QtCore.QAbstractTableModel):
+    """Keep descriptors in memory. Qt requests only the cells it needs."""
+
+    batch = 200
+    headers = ("Display Name", "Asset Name", "Type", "Game", "Category", "Meta")
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.assets = []
+        self._exposed = 0
+        self._column = 0
+        self._descending = False
+
+    def rowCount(self, parent=QtCore.QModelIndex()):
+        return 0 if parent.isValid() else self._exposed
+
+    def canFetchMore(self, parent=QtCore.QModelIndex()):
+        return not parent.isValid() and self._exposed < len(self.assets)
+
+    def fetchMore(self, parent=QtCore.QModelIndex()):
+        if self.canFetchMore(parent):
+            end = min(self._exposed + self.batch, len(self.assets))
+            self.beginInsertRows(parent, self._exposed, end - 1)
+            self._exposed = end
+            self.endInsertRows()
+
+    def columnCount(self, parent=QtCore.QModelIndex()):
+        return 0 if parent.isValid() else len(self.headers)
+
+    def headerData(self, section, orientation, role=QtCore.Qt.DisplayRole):
+        if role == QtCore.Qt.DisplayRole and orientation == QtCore.Qt.Horizontal:
+            return self.headers[section]
+        return None
+
+    @staticmethod
+    def _text(asset, column):
+        if column == 0:
+            return asset.display_name or asset.name
+        if column == 5:
+            return str(asset.metadata.get("model") or asset.metadata.get("area") or asset.category or "")
+        return (asset.name, asset.asset_type, asset.game, asset.category)[column - 1]
+
+    def data(self, index, role=QtCore.Qt.DisplayRole):
+        if not index.isValid() or index.row() >= len(self.assets):
+            return None
+        asset = self.assets[index.row()]
+        if role == QtCore.Qt.DisplayRole:
+            return self._text(asset, index.column())
+        if role == QtCore.Qt.UserRole:
+            return asset
+        if role == QtCore.Qt.DecorationRole and index.column() == 0:
+            return self.parent()._asset_icon(asset)
+        return None
+
+    def flags(self, index):
+        if not index.isValid():
+            return QtCore.Qt.NoItemFlags
+        return QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsDragEnabled
+
+    def replace(self, assets):
+        assets.sort(key=lambda asset: self._text(asset, self._column).casefold(), reverse=self._descending)
+        self.beginResetModel()
+        self.assets = assets
+        # Windows accessibility can enumerate every cell even with an offscreen
+        # view. Let Qt fetch additional rows on scroll, keeping search global.
+        self._exposed = min(len(assets), self.batch)
+        self.endResetModel()
+
+    def sort(self, column, order=QtCore.Qt.AscendingOrder):
+        if not 0 <= column < len(self.headers):
+            return
+        self._column = column
+        self._descending = order == QtCore.Qt.DescendingOrder
+        if self.assets:
+            ordered = sorted(self.assets, key=lambda asset: self._text(asset, column).casefold(),
+                             reverse=self._descending)
+            positions = {id(asset): row for row, asset in enumerate(ordered)}
+            current = self.parent().asset_view.currentIndex()
+            if current.isValid():
+                target = positions[id(self.assets[current.row()])]
+                if target >= self._exposed:
+                    self.beginInsertRows(QtCore.QModelIndex(), self._exposed, target)
+                    self._exposed = target + 1
+                    self.endInsertRows()
+            self.layoutAboutToBeChanged.emit()
+            old = self.persistentIndexList()
+            keys = [(id(self.assets[idx.row()]), idx.column()) for idx in old]
+            self.assets = ordered
+            self.changePersistentIndexList(old, [self.index(positions[key], col) for key, col in keys])
+            self.layoutChanged.emit()
 
 
 class QtContentBrowserPanel(QtWidgets.QWidget):
@@ -580,7 +657,6 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
         self._assets: list[ContentAssetDescriptor] = []
         self._active_nav: tuple[str, str] = ("type", "All")
         self._deferred_asset_generation = 0
-        self._deferred_filter_generation = 0
         self._splitter_user_adjusted = False
         self._splitter_layout_applied = False
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
@@ -647,9 +723,13 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
         center_layout.setContentsMargins(0, 0, 0, 0)
         center_layout.setSpacing(5)
         self._build_filters(center_layout)
-        self.asset_view = QtWidgets.QTreeWidget()
+        self.asset_view = QtWidgets.QTreeView()
         self.asset_view.setObjectName("contentBrowserAssets")
-        self.asset_view.setHeaderLabels(["Display Name", "Asset Name", "Type", "Game", "Category", "Meta"])
+        self._asset_model = _AssetModel(self)
+        self.asset_view.setModel(self._asset_model)
+        self.asset_view.setUniformRowHeights(True)
+        for column, width in enumerate((215, 165, 105, 75, 150, 155)):
+            self.asset_view.setColumnWidth(column, width)
         self.asset_view.setSortingEnabled(True)
         self.asset_view.sortByColumn(0, QtCore.Qt.AscendingOrder)
         self.asset_view.setRootIsDecorated(False)
@@ -658,8 +738,8 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
         self.asset_view.header().setMinimumSectionSize(32)
         self.asset_view.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
         self.asset_view.setDragEnabled(True)
-        self.asset_view.itemDoubleClicked.connect(lambda _item, _column: self._activate_selected())
-        self.asset_view.itemSelectionChanged.connect(self._update_details)
+        self.asset_view.doubleClicked.connect(lambda _index: self._activate_selected())
+        self.asset_view.selectionModel().currentChanged.connect(lambda *_: self._update_details())
         self.asset_view.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.asset_view.customContextMenuRequested.connect(self._show_context_menu)
         center_layout.addWidget(self.asset_view, 1)
@@ -1054,7 +1134,8 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
         generation = self._deferred_asset_generation
         self._library_rows = [dict(row) for row in rows]
         self._assets = []
-        self.asset_view.clear()
+        self._asset_model.replace([])
+        self._update_details()
         self.count_label.setText(f"Preparing {len(self._library_rows)} asset(s)...")
         self.status_label.setText("Preparing Content Browser assets...")
 
@@ -1105,8 +1186,7 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
         self.status_label.setText(text)
 
     def selected_asset(self) -> Optional[ContentAssetDescriptor]:
-        item = self.asset_view.currentItem()
-        return getattr(item, "asset", None) if item else None
+        return self.asset_view.currentIndex().data(QtCore.Qt.UserRole)
 
     def selected_row(self) -> Optional[dict]:
         asset = self.selected_asset()
@@ -1121,12 +1201,7 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
         return dict(asset.row)
 
     def visible_assets(self) -> list[ContentAssetDescriptor]:
-        assets = []
-        for index in range(self.asset_view.topLevelItemCount()):
-            asset = getattr(self.asset_view.topLevelItem(index), "asset", None)
-            if asset is not None:
-                assets.append(asset)
-        return assets
+        return list(self._asset_model.assets)
 
     def visible_rows(self) -> list[dict]:
         rows = []
@@ -1215,6 +1290,7 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
         self._splitter_layout_applied = True
 
     def _rebuild_assets(self) -> None:
+        self._deferred_asset_generation += 1
         self._assets = [
             *(descriptor_from_library_row(row) for row in self._library_rows),
             *(descriptor_from_animation_entry(entry) for entry in self._scene_animation_entries),
@@ -1338,10 +1414,9 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
                 nav_value=nav_value,
             )
         ]
-        if len(filtered) > 750:
-            self._apply_filter_deferred(filtered)
-            return
-        self._replace_asset_items(filtered, resize_columns=True)
+        self._asset_model.replace(filtered)
+        self.count_label.setText(f"{len(filtered)} matching asset(s)")
+        self._update_details()
 
     def _asset_matches_filters(
         self,
@@ -1375,54 +1450,6 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
         if compatibility == "Cross-Game" and asset.game not in {"", "K1", "K2"}:
             return False
         return not (needle and needle not in asset.searchable_text)
-
-    def _replace_asset_items(self, assets: list[ContentAssetDescriptor], *, resize_columns: bool) -> None:
-        self.asset_view.setSortingEnabled(False)
-        self.asset_view.clear()
-        for asset in assets:
-            item = QtContentAssetItem(asset)
-            item.setIcon(0, self._asset_icon(asset))
-            self.asset_view.addTopLevelItem(item)
-        self.asset_view.setSortingEnabled(True)
-        self.asset_view.sortByColumn(0, QtCore.Qt.AscendingOrder)
-        self.count_label.setText(f"{self.asset_view.topLevelItemCount()} asset(s) shown")
-        if resize_columns:
-            for column in range(self.asset_view.columnCount()):
-                self.asset_view.resizeColumnToContents(column)
-        self._update_details()
-
-    def _apply_filter_deferred(self, assets: list[ContentAssetDescriptor], batch_size: int = 300) -> None:
-        self._deferred_filter_generation += 1
-        generation = self._deferred_filter_generation
-        self.asset_view.setSortingEnabled(False)
-        self.asset_view.clear()
-        self.count_label.setText(f"Showing 0/{len(assets)} asset(s)...")
-        total = len(assets)
-        batch = max(50, int(batch_size or 300))
-        index = 0
-
-        def add_next_batch() -> None:
-            nonlocal index
-            if generation != self._deferred_filter_generation:
-                return
-            end = min(total, index + batch)
-            items = []
-            for asset in assets[index:end]:
-                item = QtContentAssetItem(asset)
-                item.setIcon(0, self._asset_icon(asset))
-                items.append(item)
-            self.asset_view.addTopLevelItems(items)
-            index = end
-            self.count_label.setText(f"Showing {index}/{total} asset(s)...")
-            if index < total:
-                QtCore.QTimer.singleShot(0, add_next_batch)
-                return
-            self.asset_view.setSortingEnabled(True)
-            self.asset_view.sortByColumn(0, QtCore.Qt.AscendingOrder)
-            self.count_label.setText(f"{total} asset(s) shown")
-            self._update_details()
-
-        QtCore.QTimer.singleShot(0, add_next_batch)
 
     def _matches_tag(self, asset: ContentAssetDescriptor, tag: str) -> bool:
         if " / " in tag:
@@ -1684,9 +1711,9 @@ class QtContentBrowserPanel(QtWidgets.QWidget):
         return menu, actions
 
     def _show_context_menu(self, pos: QtCore.QPoint) -> None:
-        item = self.asset_view.itemAt(pos)
-        if item is not None:
-            self.asset_view.setCurrentItem(item)
+        index = self.asset_view.indexAt(pos)
+        if index.isValid():
+            self.asset_view.setCurrentIndex(index)
         asset = self.selected_asset()
         if asset is None:
             return

@@ -66,6 +66,9 @@ class _Links:
         table = self.fields.get(label)
         if table is None or (label == "Appearance" and ext != "utp"):
             return None  # shortcut: a bare "Appearance" is linked only in placeables; doors use other tables
+        return self.row_token(table, value)
+
+    def row_token(self, table: str, value: int) -> int | None:
         key = (table, value)
         if key not in self.rows:
             return None
@@ -282,6 +285,82 @@ _STRREF_COLUMNS = {
 }
 
 
+# Only fields whose values are physical row indices, never arbitrary numeric cells.
+_TABLE_LINKS = {
+    ("appearance", "normalhead"): "heads",
+    ("appearance", "backuphead"): "heads",
+    ("portraits", "appearancenumber"): "appearance",
+    ("portraits", "appearance_s"): "appearance",
+    ("portraits", "appearance_l"): "appearance",
+    ("feat", "prereqfeat1"): "feat",
+    ("feat", "prereqfeat2"): "feat",
+    ("spells", "masterspell"): "spells",
+}
+
+
+def _link_tables(links: _Links) -> int:
+    """Resolve new row references after all tables have registered their AddRow operations."""
+    parser = links.parser
+    tables = list(parser["2DAList"].values())
+    dependencies = {filename: set() for filename in tables}
+    locations = {}
+    linked = 0
+    for filename in tables:
+        table = Path(filename).stem.casefold()
+        ops = list(parser[filename].items())
+        # Existing rows can refer to a row created by this same patch. Keep
+        # append order stable, then run changes after their tokens are defined.
+        if any(name == table and dest == table for (name, _), dest in _TABLE_LINKS.items()):
+            ops.sort(key=lambda op: op[0].startswith("ChangeRow"))
+            parser[filename] = dict(ops)
+        # Same-table references can point to an earlier addition. Never silently
+        # substitute a literal index if an operation needs a later row.
+        available = set()
+        for kind, section in ops:
+            if not kind.startswith(("ChangeRow", "AddRow")):
+                continue
+            fields = parser[section]
+            for column, value in list(fields.items()):
+                target = _TABLE_LINKS.get((table, column.casefold()))
+                if not target or not value.isdecimal():
+                    continue
+                row = int(value)
+                token = links.row_token(target, row)
+                if token is None:
+                    continue
+                label = fields.get("RowIndex", fields.get("RowLabel", section))
+                location = f"{filename} row {label}, column {column}"
+                if target == table:
+                    if links.rows[target, row] not in available:
+                        raise ValueError(f"{location} refers to a new row that is not available yet ({row}).")
+                else:
+                    dependency = f"{target}.2da"
+                    dependencies[filename].add(dependency)
+                    locations[filename, dependency] = location
+                fields[column] = f"2DAMEMORY{token}"
+                linked += 1
+            available.add(section)
+
+    # Generate positional labels from the installed height. Preserve custom
+    # labels and keep authored row numbers available for diagnostics above.
+    for (_, row), section in links.rows.items():
+        if parser[section].get("RowLabel") == str(row):
+            del parser[section]["RowLabel"]
+
+    ordered = []
+    while dependencies:
+        ready = next((name for name, needs in dependencies.items() if not needs), None)
+        if ready is None:
+            details = [locations[name, dep] for name, needs in dependencies.items() for dep in sorted(needs)]
+            raise ValueError("Circular 2DA references at " + ", ".join(details))
+        ordered.append(ready)
+        del dependencies[ready]
+        for needs in dependencies.values():
+            needs.discard(ready)
+    parser["2DAList"] = {f"Table{i}": name for i, name in enumerate(ordered)}
+    return linked
+
+
 def _twoda_patch(parser: configparser.ConfigParser, resource: Resource, data: bytes,
                  base: bytes | None, tokens: dict[int, str], links: _Links) -> bytes | None:
     doc = TwoDADocument.load(data)
@@ -310,7 +389,8 @@ def _twoda_patch(parser: configparser.ConfigParser, resource: Resource, data: by
         parser[section] = {key: _text(value) for key, value in fragment[section].items()}
     known = set(ref.labels)
     for number, row in enumerate(i for i, label in enumerate(doc.labels) if label not in known):
-        links.rows[resource.name.casefold(), row] = operations[f"AddRow{number}"]
+        section = operations[f"AddRow{number}"]
+        links.rows[resource.name.casefold(), row] = section
     return base if base is not None else data
 
 
@@ -410,8 +490,8 @@ def prepare_package(project: Project, manager: Any) -> PackagePlan:
         raise ValueError("Duplicate loose resource names; resolve these before packaging.")
     notes = ["Download HoloPatcher from https://github.com/OldRepublicDevs/PyKotor/releases (not bundled).",
              "Review all replacements and test the package on a clean backed-up installation.",
-             "GFF fields that point at new 2DA rows or new dialogue lines use 2DAMEMORY tokens. Links between two "
-             "2DA tables (for example appearance.2da to heads.2da) are not tokenised: check those by hand."]
+             "New dialogue lines and recognized references to new 2DA rows use 2DAMEMORY tokens. "
+             "Review custom numeric references and script constants manually."]
     links = _Links(parser)
     proofs: list[tuple[str, bytes, bytes]] = []
     replacements: dict[str, list[str]] = {"Override": [], "Modules": []}
@@ -508,6 +588,8 @@ def prepare_package(project: Project, manager: Any) -> PackagePlan:
         stage(filename, path.read_bytes())
         # A complete archive intentionally replaces an identically named module, if present.
         replacements["Modules"].append(filename)
+    if linked := _link_tables(links):
+        notes.append(f"Linked {linked} references between 2DA rows using their installed indices.")
     for folder in ("Override", "Modules"):
         if not additions[folder] and not replacements[folder]:
             continue

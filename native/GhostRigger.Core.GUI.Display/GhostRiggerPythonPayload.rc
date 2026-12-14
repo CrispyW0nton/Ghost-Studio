@@ -126,6 +126,7 @@ PYTHON_PAYLOAD_GUI_MODKIT_RESOURCE_EDITORS RCDATA "Python/src/gui/modkit/resourc
 PYTHON_PAYLOAD_GUI_MODKIT_RESOURCES_PAGE RCDATA "Python/src/gui/modkit/resources_page.py"
 PYTHON_PAYLOAD_GUI_MODKIT_RULES_PAGE RCDATA "Python/src/gui/modkit/rules_page.py"
 PYTHON_PAYLOAD_GUI_MODKIT_SAVES_PAGE RCDATA "Python/src/gui/modkit/saves_page.py"
+PYTHON_PAYLOAD_GUI_MODKIT_SEQUENCE_PREVIEW RCDATA "Python/src/gui/modkit/sequence_preview.py"
 PYTHON_PAYLOAD_GUI_MODKIT_SEQUENCES_PAGE RCDATA "Python/src/gui/modkit/sequences_page.py"
 PYTHON_PAYLOAD_GUI_MODKIT_TIMELINE_VIEW RCDATA "Python/src/gui/modkit/timeline_view.py"
 PYTHON_PAYLOAD_GUI_MODKIT_UI RCDATA "Python/src/gui/modkit/ui.py"

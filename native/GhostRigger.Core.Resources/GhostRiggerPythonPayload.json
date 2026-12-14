@@ -51,7 +51,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_GAME_KOTOR_INSTALL",
             "source_path": "src/core/game/kotor_install.py",
             "packaged_path": "Python/src/core/game/kotor_install.py",
-            "sha256": "318608e2f0ed19898cf6ea231f97de8988e8bb881ec273ce6f0803c7a2a4f223"
+            "sha256": "70db29634db2bc696ebc0c33fcbcb434c5924f37efb58072999ad31bb65db3e1"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_GAME_KOTOR_LOADER",

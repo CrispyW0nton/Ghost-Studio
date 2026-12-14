@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Tools",
-    "file_count": 437,
+    "file_count": 438,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -507,13 +507,13 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_CUTSCENE_PLAYER",
             "source_path": "src/core/modkit/cutscene_player.py",
             "packaged_path": "Python/src/core/modkit/cutscene_player.py",
-            "sha256": "c9f221a3c760b1202a7634490430844d459a75f4501862fcdbf7f0fb7a44ee8d"
+            "sha256": "ea1da44afd7528e836b798d0f6d56c3671821ffd6858d270195e44c42e525ef1"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_DIALOGUE_AUDIT",
             "source_path": "src/core/modkit/dialogue_audit.py",
             "packaged_path": "Python/src/core/modkit/dialogue_audit.py",
-            "sha256": "2ce29d633d4dbd77de9c2f047f0524b6c8e55799e3c3825014c10c86e2607b60"
+            "sha256": "e2d24cde8f6a16f659112d7cf63a564cd0f43a5731662b46c5cab1f8d0d8dab9"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_DIALOGUE_SIM",
@@ -597,7 +597,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_RESOURCE_COMPARE",
             "source_path": "src/core/modkit/resource_compare.py",
             "packaged_path": "Python/src/core/modkit/resource_compare.py",
-            "sha256": "631968066e0d009a8b1dc593e1aa3a59f350b9c730022a2cabd0f18b856eb08d"
+            "sha256": "5fa44241cbecbae9ab77bbbec4432852ef8025682f851ff71699aeeea3cbda65"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_RESOURCE_INDEX",
@@ -618,10 +618,16 @@
             "sha256": "96c066de68c6bca7af54d5f8e2475087bdc2a0a1de40dc52cb786e75e3885e14"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_SEQUENCE_CUES",
+            "source_path": "src/core/modkit/sequence_cues.py",
+            "packaged_path": "Python/src/core/modkit/sequence_cues.py",
+            "sha256": "d370410d2e7816d89616c9d6fde84f51c9a5d2016ddbb77db433975a01ea4894"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_TSLPATCHER_PACKAGE",
             "source_path": "src/core/modkit/tslpatcher_package.py",
             "packaged_path": "Python/src/core/modkit/tslpatcher_package.py",
-            "sha256": "a26f161806abd910bfd14a1c874768e0b8497e8c646c5ff98a0d1f31fb7c364b"
+            "sha256": "ee0264c2d4d3135ffe335042f89885eb850e46a66b157106439b50e6d4f716d8"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_UV_DOCUMENT",
@@ -633,7 +639,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_UV_TOOLS",
             "source_path": "src/core/modkit/uv_tools.py",
             "packaged_path": "Python/src/core/modkit/uv_tools.py",
-            "sha256": "37c48eb271c3b8fe3066f2d1aa6cd56232adcba61a49e4ac517bd7dcad58835b"
+            "sha256": "3bc8c70c47cfb56f6134f55043017efde58fb033fdbf7755345d2ab0a558032b"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODKIT_WAVE_AUDIO",

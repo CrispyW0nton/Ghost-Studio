@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from math import atan2, degrees, hypot
 from threading import Event
 from typing import Any
@@ -12,6 +13,7 @@ from src.core.modkit.cutscene_player import (
     Camera, CutsceneFrame, StageActor, StageScene, load_camera_model, load_stage_scene, load_stunt_actors,
 )
 from src.core.modkit.dialogue_audit import DialogueLibrary, DialogueSource
+from src.core.modkit.sequence_cues import stage_look
 from src.gui.modkit import ui
 
 
@@ -85,6 +87,8 @@ class CutsceneStage(QtWidgets.QWidget):
         self._frame: CutsceneFrame | None = None
         self._ready = False
         self._playing = False
+        self._original_look = None
+        self._look_cues = ("", "")
 
         self.module = QtWidgets.QComboBox()
         self.module.setObjectName("CutsceneModule")
@@ -172,6 +176,7 @@ class CutsceneStage(QtWidgets.QWidget):
         self.ensure_loaded()
 
     def _discard_scene(self) -> None:
+        self.set_cues("", "")
         self._cancel.set()
         self._camera_request += 1
         self._loading_camera = False
@@ -331,6 +336,18 @@ class CutsceneStage(QtWidgets.QWidget):
         if self.viewport is not None and active != self._playing:
             self._playing = active
             self.viewport.set_animation_playback_active(active, "Cutscene stage")
+
+    def set_cues(self, lighting: str, effect: str) -> None:
+        if self.viewport is None or (lighting, effect) == self._look_cues:
+            return
+        settings = self.viewport._renderer_settings
+        if self._original_look is None:
+            self._original_look = settings.look
+        look = stage_look(self._original_look, lighting, effect)
+        self.viewport.set_renderer_settings(replace(settings, look=look))
+        self._look_cues = lighting, effect
+        if not lighting and not effect:
+            self._original_look = None
 
     def present(self, frame: CutsceneFrame | None) -> None:
         if not self._ready or self.viewport is None or not self.isVisible():

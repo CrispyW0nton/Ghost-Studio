@@ -1,5 +1,53 @@
 # Changes
 
+## 2026-12-13 - Bound the Windows accessibility scan of the Scene library
+
+- Owner: LordVaderCW
+- Intersects: 49909b8f (Scene asset model).
+- GhostRigger.Core.GUI.Display exposes the first 200 results and fetches more on scroll.
+  Search and sorting still cover the full list. Updating the count and changing the filter
+  no longer require Windows accessibility to inspect all six cells of every asset.
+- Verified 76 focused tests and the Release build. The 18,788-row Qt fixture exposed 2,406
+  accessible cells at first paint, down from 112,734. A search outside the first batch passed.
+
+## 2026-12-13 - Filter large Scene libraries without rebuilding Qt items
+
+- Owner: LordVaderCW
+- Intersects: 5dc8544b (Content Browser module loading and activation).
+- GhostRigger.Core.GUI.Display now serves the Scene Content Browser from a flat Qt model.
+  Search resets the list once. Icons are requested by the view. Replacing rows cancels stale
+  batches and column sorting preserves the selected asset. Updated browser and module tests.
+- Verified the Release host build, staged DLLs and 76 focused tests. In a Python 3.13 Qt test
+  with 18,788 assets and 112,734 accessible cells, narrowing to 11 results dropped from
+  42.9 seconds to 0.035 seconds. The measurement covers filtering, not application startup.
+
+## 2026-12-13 - Index loose Override resources on demand
+
+- Owner: LordVaderCW
+- Intersects: c8d3fa6f (KotorInstallation), PR #91 (patcher package generation).
+- GhostRigger.Core.Resources now indexes Override paths in kotor_install.py. A lookup reads
+  the requested file and falls back to archives if it is missing or unreadable. This avoids
+  loading the contents of an entire modded installation during MCP package preparation.
+- Verified 29 focused tests and rebuilt the x64 Debug host. On K1 and K2, the Build page and
+  MCP handler produced byte-identical changes.ini files. The combined test peaked at 209 MiB
+  after an earlier run exceeded 13 GB. All writes used temporary project and install folders.
+
+## 2026-12-13 - Installer row links, large 2DA copies, UV framing and sequence previews
+
+- Owner: LordVaderCW
+- Intersects: PR #91 (claude/patcher-merges), PR #88 (claude/map-studio-simple, UVs and
+  sequences) and 94b82e50 (2DA text export).
+- In GhostRigger.Core.Tools, resolve recognized references to new 2DA rows with shared
+  2DAMEMORY tokens. Order dependent tables and report unresolved links before writing.
+  Preserve text 2DAs when editing loose copies and verify every exported cell on reload.
+- In GhostRigger.Core.GUI.Display and Tools, frame off-tile UVs without moving vertices.
+  Preview dialogue voice, sound and music together, with timed lighting and screen effects
+  on the ModernGL stage. Save cue timing in separate JSON files. Game scripts stay inactive.
+- Verified 28 focused tests, the x64 Debug host and all 18 staged payload DLLs. Installed
+  temporary packages using K1 and K2 retail tables with simulated prior mods. Checked a
+  22,401-row Override table, off-tile UVs, branch changes and muted three-track playback.
+  Opened a K2 dialogue and K1 UVs in the Debug host. No game files were modified.
+
 ## 2026-12-13 - Module Editor skips uncached game texture thumbnails
 
 - Owner: LordVaderCW

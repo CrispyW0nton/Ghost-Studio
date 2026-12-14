@@ -186,12 +186,20 @@ class ResourceDocument:
             return "json"
         return ""
 
-    def to_bytes(self) -> bytes:
+    def to_bytes(self, *, text_2da: bool = False) -> bytes:
+        if self.kind == "2da" and (self.dirty or text_2da):
+            # Save a loose copy in its original encoding unless text export was requested.
+            # Installer diffs have their own format contract and never use this path.
+            text = text_2da or self.original.startswith((b"2DA V2.0\r", b"2DA V2.0\n"))
+            data = self.value.to_bytes(text=text)
+            if TwoDADocument.load(data).snapshot() != self.value.snapshot():
+                raise ValueError("The exported 2DA changes cell values or labels. No copy was written.")
+            return data
         if not self.dirty:
             return self.original
         if self.kind == "gff":
             return bytes(bytes_gff(self.value))
-        if self.kind in {"2da", "tlk", "lip"}:
+        if self.kind in {"tlk", "lip"}:
             return self.value.to_bytes()
         if self.kind == "text":
             text = self.value

@@ -359,9 +359,13 @@ class ResourcesPage(QtWidgets.QWidget):
         doc = self.document
         extension = doc.convert_extension if mode == "converted" else self.entry.extension
         filename = f"{self.entry.resref}.{extension}"
-        name, _ = QtWidgets.QFileDialog.getSaveFileName(
+        filters = [f"{extension.upper()} files (*.{extension})"]
+        text_filter = "2DA V2.0 text for loose Override tables (*.2da)"
+        if mode == "edited" and doc.kind == "2da":
+            filters.append(text_filter)
+        name, selected_filter = QtWidgets.QFileDialog.getSaveFileName(
             self, "Save resource copy", str(self.ctx.saved_dir("Resources") / filename),
-            f"{extension.upper()} files (*.{extension});;All files (*)",
+            ";;".join([*filters, "All files (*)"]),
             options=QtWidgets.QFileDialog.Option.DontConfirmOverwrite)
         if not name:
             return
@@ -373,7 +377,12 @@ class ResourcesPage(QtWidgets.QWidget):
         self.setEnabled(False)
 
         def write():
-            data = doc.original if mode == "original" else doc.converted_bytes() if mode == "converted" else doc.to_bytes()
+            if mode == "original":
+                data = doc.original
+            elif mode == "converted":
+                data = doc.converted_bytes()
+            else:
+                data = doc.to_bytes(text_2da=selected_filter == text_filter)
             return write_copy(target, data, protected)
 
         def done(path) -> None:

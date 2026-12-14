@@ -91,8 +91,8 @@ def test_double_click_module_uses_scope_control(tmp_path):
     panel.addToCurrentSceneRequested.connect(host._add_content_browser_model_to_current_scene)
     panel.set_rows([{"game": "K2", "resref": "001ebo1", "category": "Modules"}])
     panel.select_asset_type("Module")
-    panel.asset_view.setCurrentItem(panel.asset_view.topLevelItem(0))
-    panel.asset_view.itemDoubleClicked.emit(panel.asset_view.currentItem(), 0)
+    panel.asset_view.setCurrentIndex(panel.asset_view.model().index(0, 0))
+    panel.asset_view.doubleClicked.emit(panel.asset_view.currentIndex())
     assert host.loads == [("001ebo1", "K2", "add")]
     panel.deleteLater()
     app.processEvents()

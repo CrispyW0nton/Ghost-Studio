@@ -67,8 +67,8 @@ def test_content_browser_merges_models_modules_templates_and_animations() -> Non
 
     panel.select_asset_type("Animation")
     assert [asset.name for asset in panel.visible_assets()] == ["walk"]
-    item = panel.asset_view.topLevelItem(0)
-    panel.asset_view.setCurrentItem(item)
+    item = panel.asset_view.model().index(0, 0)
+    panel.asset_view.setCurrentIndex(item)
     assert panel.selected_entry()["animation"] == "walk"
     assert panel.selected_row() is None
 
@@ -90,8 +90,8 @@ def test_content_browser_search_and_game_filter_keep_library_rows_visible() -> N
     assets = panel.visible_assets()
     assert len(assets) == 1
     assert assets[0].name == "c_boma"
-    item = panel.asset_view.topLevelItem(0)
-    panel.asset_view.setCurrentItem(item)
+    item = panel.asset_view.model().index(0, 0)
+    panel.asset_view.setCurrentIndex(item)
     assert panel.selected_row()["resref"] == "c_boma"
 
 
@@ -111,22 +111,24 @@ def test_content_browser_rows_show_display_name_before_asset_name_without_source
         },
     ])
 
+    from PySide6 import QtCore
+
     headers = [
-        panel.asset_view.headerItem().text(index)
-        for index in range(panel.asset_view.columnCount())
+        panel.asset_view.model().headerData(index, QtCore.Qt.Horizontal)
+        for index in range(panel.asset_view.model().columnCount())
     ]
     assert headers == ["Display Name", "Asset Name", "Type", "Game", "Category", "Meta"]
 
     item = next(
-        panel.asset_view.topLevelItem(index)
-        for index in range(panel.asset_view.topLevelItemCount())
-        if panel.asset_view.topLevelItem(index).text(1) == "plc_bodyranc"
+        panel.asset_view.model().index(index, 0)
+        for index in range(panel.asset_view.model().rowCount())
+        if panel.asset_view.model().index(index, 1).data() == "plc_bodyranc"
     )
-    assert item.text(0) == "Rancor Corpse"
-    assert item.text(1) == "plc_bodyranc"
+    assert item.data() == "Rancor Corpse"
+    assert item.siblingAtColumn(1).data() == "plc_bodyranc"
     assert "Source" not in headers
 
-    panel.asset_view.setCurrentItem(item)
+    panel.asset_view.setCurrentIndex(item)
     assert panel.detail_title.text() == "Rancor Corpse"
     assert "Asset Name: plc_bodyranc" in panel.detail_text.toPlainText()
     assert "Source: swkotor" in panel.detail_text.toPlainText()
@@ -1263,7 +1265,7 @@ def test_library_scan_maps_utd_door_templates_to_display_models() -> None:
     assert row["metadata_source"] == "UTD"
 
 
-def test_content_browser_primary_activation_requests_clear_scene_load() -> None:
+def test_content_browser_open_as_new_scene_requests_clear_scene_load() -> None:
     _qapp()
 
     from src.gui.qt_lib.panels.qt_content_browser_panel import QtContentBrowserPanel
@@ -1276,12 +1278,12 @@ def test_content_browser_primary_activation_requests_clear_scene_load() -> None:
     panel.loadRequested.connect(lambda resref, game: legacy_loads.append((resref, game)))
 
     item = next(
-        panel.asset_view.topLevelItem(index)
-        for index in range(panel.asset_view.topLevelItemCount())
-        if panel.asset_view.topLevelItem(index).text(1) == "n_darthmalak"
+        panel.asset_view.model().index(index, 0)
+        for index in range(panel.asset_view.model().rowCount())
+        if panel.asset_view.model().index(index, 1).data() == "n_darthmalak"
     )
-    panel.asset_view.setCurrentItem(item)
-    panel._activate_selected()
+    panel.asset_view.setCurrentIndex(item)
+    panel.open_selected_as_new_scene()
 
     assert emitted and emitted[0]["resref"] == "n_darthmalak"
     assert legacy_loads == []
@@ -1345,7 +1347,7 @@ def test_content_browser_add_to_current_scene_uses_explicit_signal() -> None:
     legacy_loads = []
     panel.addToCurrentSceneRequested.connect(emitted.append)
     panel.loadRequested.connect(lambda resref, game: legacy_loads.append((resref, game)))
-    panel.asset_view.setCurrentItem(panel.asset_view.topLevelItem(0))
+    panel.asset_view.setCurrentIndex(panel.asset_view.model().index(0, 0))
 
     panel.add_selected_to_current_scene()
 
@@ -1965,3 +1967,60 @@ def test_progress_panel_stylesheet_tracks_theme_tokens() -> None:
     assert "#112233" in dark_style
     assert "#1F6FEB" in light_style
     assert dark_style != light_style
+
+
+def test_content_browser_large_library_filters_without_creating_items(monkeypatch):
+    app = _qapp()
+    from PySide6 import QtCore
+    from src.gui.qt_lib.panels.qt_content_browser_panel import ContentAssetDescriptor, QtContentBrowserPanel
+
+    panel = QtContentBrowserPanel()
+    icons = []
+    monkeypatch.setattr(panel, "_asset_icon", lambda asset: icons.append(asset.name))
+    panel._assets = [ContentAssetDescriptor("Model", f"m{i:05}", game="K1") for i in range(19000)]
+    panel._apply_filter()
+    view = panel.asset_view
+    model = view.model()
+    assert len(panel.visible_assets()) == 19000
+    assert model.rowCount() == model.batch
+    assert model.canFetchMore()
+    model.fetchMore()
+    assert model.rowCount() == model.batch * 2
+    while model.canFetchMore():
+        model.fetchMore()
+    assert model.rowCount() == 19000
+    assert len(icons) < 100
+    view.setCurrentIndex(model.index(18123, 1))
+    view.sortByColumn(1, QtCore.Qt.DescendingOrder)
+    assert panel.selected_asset().name == "m18123"
+    assert model.index(0, 1).data() == "m18999"
+    panel.search_edit.setText("m185")
+    panel.search_edit.setText("m18534")
+    app.processEvents()
+    assert [a.name for a in panel.visible_assets()] == ["m18534"]
+    assert panel.selected_asset() is None
+    panel.search_edit.clear()
+    assert len(panel.visible_assets()) == 19000
+    assert model.rowCount() == model.batch
+    assert model.index(0, 1).data() == "m18999"
+    panel.search_edit.setText("m00001")
+    assert model.rowCount() == 1
+    assert model.index(0, 1).data() == "m00001"
+    panel.search_edit.setText("absent")
+    assert model.rowCount() == 0
+    panel.close()
+
+
+def test_content_browser_new_rows_cancel_an_in_progress_library_build():
+    app = _qapp()
+    from src.gui.qt_lib.panels.qt_content_browser_panel import QtContentBrowserPanel
+
+    panel = QtContentBrowserPanel()
+    panel.set_rows_deferred([{"resref": f"old{i}", "game": "K1"} for i in range(250)], batch_size=50)
+    panel.set_rows([{"resref": "fresh", "game": "K2"}])
+    expected = [a.name for a in panel.visible_assets()]
+    assert "fresh" in expected and not any(name.startswith("old") for name in expected)
+    for _ in range(6):
+        app.processEvents()
+    assert [a.name for a in panel.visible_assets()] == expected
+    panel.close()

@@ -62,7 +62,7 @@
     },
     {
         "project": "GhostRigger.Core.GUI.Display",
-        "python_file_count": 358,
+        "python_file_count": 359,
         "files": [
             "src\\gui\\__init__.py",
             "src\\gui\\assets\\__init__.py",
@@ -190,6 +190,7 @@
             "src\\gui\\modkit\\resources_page.py",
             "src\\gui\\modkit\\rules_page.py",
             "src\\gui\\modkit\\saves_page.py",
+            "src\\gui\\modkit\\sequence_preview.py",
             "src\\gui\\modkit\\sequences_page.py",
             "src\\gui\\modkit\\timeline_view.py",
             "src\\gui\\modkit\\ui.py",
@@ -941,7 +942,7 @@
     },
     {
         "project": "GhostRigger.Core.Tools",
-        "python_file_count": 437,
+        "python_file_count": 438,
         "files": [
             "src\\adapters\\qt_viewport\\camera_gizmo_renderer.py",
             "src\\adapters\\qt_viewport\\camera_overlays.py",
@@ -1045,6 +1046,7 @@
             "src\\core\\modkit\\resource_index.py",
             "src\\core\\modkit\\rpg_data.py",
             "src\\core\\modkit\\save_game.py",
+            "src\\core\\modkit\\sequence_cues.py",
             "src\\core\\modkit\\tslpatcher_package.py",
             "src\\core\\modkit\\uv_document.py",
             "src\\core\\modkit\\uv_tools.py",
