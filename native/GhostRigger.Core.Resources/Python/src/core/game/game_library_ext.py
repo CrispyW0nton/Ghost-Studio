@@ -17,69 +17,58 @@ log = logging.getLogger(__name__)
 # Source: KotOR modding community docs + nwn/kotor source analysis
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Raw integer type IDs
-RES_BMP   = 0x0001   # Bitmap image
-RES_TGA   = 0x0003   # TGA image (also used for WAV in some contexts)
-RES_WAV   = 0x0004   # Wave sound
-RES_PLT   = 0x0006   # Palette
-RES_INI   = 0x0007   # INI config
-RES_TXT   = 0x000A   # Text
-RES_MDL   = 0x07D0   # Binary 3D model (WRONG - see below)
-RES_MDX   = 0x07D1   # Model vertex data (WRONG - see below)
+# Wire IDs used by both KotOR campaigns.
+RES_BMP   = 1
+RES_TGA   = 3
+RES_WAV   = 4
+RES_PLT   = 6
+RES_INI   = 7
+RES_TXT   = 10
+RES_MDL   = 2002
+RES_MDX   = 3008
+RES_TPC   = 3007
+RES_UTC   = 2027
+RES_UTI   = 2025
+RES_UTS   = 2035
+RES_UTT   = 2032
+RES_UTW   = 2058
+RES_UTD   = 2042
+RES_UTP   = 2044
+RES_DLG   = 2029
+RES_2DA   = 2017
+RES_UTM   = 2051
+RES_IFO   = 2014
+RES_ARE   = 2012
+RES_GFF   = 2037
+RES_FAC   = 2038
+RES_BIC   = 2015
+RES_WOK   = 2016
+RES_TLK   = 2018
+RES_JRL   = 2056
+RES_SAV   = 2057
+RES_UTR   = 20005
+RES_UTE   = 2040
+RES_NCS   = 2010
+RES_NDB   = 2064
+RES_PTM   = 2065
+RES_PTT   = 2066
+RES_SSF   = 2060
+RES_TXI   = 2022
+RES_GIT   = 2023
+RES_LYT   = 3000
+RES_VIS   = 3001
+RES_ERF   = 9997
 
-# CORRECT KotOR-specific IDs (confirmed from chitin.key analysis):
-RES_MDL   = 2002     # 0x07D2 - wait, let me re-check...
-# From analysis: TPC=0x07D2=2002, MDX=0x0BC0=3008
-# Let me use the correct confirmed values:
-
-RES_TPC   = 0x07D2   # 2002 - TPC texture (Odyssey format)
-RES_UTC   = 0x07D9   # 2009 - Creature template (GFF)
-RES_UTI   = 0x07DA   # 2010 - Item template (GFF)
-RES_UTS   = 0x07DC   # 2012 - Sound template (GFF)
-RES_UTT   = 0x07E4   # 2020 - Trigger (GFF)
-RES_UTW   = 0x07DB   # 2011 - Waypoint (GFF)
-RES_UTD   = 0x07DE   # 2014 - Door template (GFF)
-RES_UTP   = 0x07DF   # 2015 - Placeable (GFF)
-RES_DLG   = 0x07E0   # 2016 - Dialog (GFF)
-RES_2DA   = 0x07E1   # 2017 - 2D Array table
-RES_UTM   = 0x07E5   # 2021 - Merchant/store (GFF)
-RES_IFO   = 0x07E6   # 2022 - Module info (GFF)
-RES_ARE   = 0x07E7   # 2023 - Area (GFF)
-RES_GFF   = 0x07E8   # 2024 - Generic GFF
-RES_FAC   = 0x07E9   # 2025 - Faction (GFF)
-RES_BIC   = 0x07EA   # 2026 - Character/save (GFF)
-RES_WOK   = 0x07EB   # 2027 - Walkmesh
-RES_TLK   = 0x07ED   # 2029 - Talk table
-RES_JRL   = 0x07EE   # 2030 - Journal (GFF)
-RES_SAV   = 0x07EF   # 2031 - Save (GFF)
-RES_UTR   = 0x07F0   # 2032 - Random encounter (GFF)
-RES_UTE   = 0x07DD   # 2013 - Encounter template (GFF)
-RES_NCS   = 0x07F8   # 2040 - Compiled NWScript
-RES_NDB   = 0x07FA   # 2042 - Script debug
-RES_PTM   = 0x07FB   # 2043 - Plot table (GFF)
-RES_PTT   = 0x07FC   # 2044 - Plot template (GFF)
-RES_SSF   = 0x07FF   # 2047 - Sound set
-RES_MDL_K2 = 0x0BC0  # 3008 - MDX vertex data (KotOR uses this for MDX)
-RES_MDX_K2 = 0x0BC0  # Same
-
-# The CORRECT MDL/MDX type IDs for KotOR (from actual chitin.key analysis):
-# TGA shows as 0x0003, TPC as 0x07D2, MDX as 0x0BC0
-# MDL itself — let's check what type the model resources actually are
-# From the chitin.key: models.bif contains MDL, type in KEY for models...
-# Need to verify — using confirmed values from working extraction code:
-RES_MDL   = 2002     # Will be overridden below with correct hex
-RES_MDX   = 3008     # 0x0BC0
-
-# Re-define with confirmed hex values
-RES_MDL   = 0x07D0   # Placeholder — KotOR MDL type; need verification
-RES_MDX   = 0x0BC0   # Confirmed MDX type from chitin.key analysis
+# Legacy public values, kept separate from the archive registry.
+RES_MDL_K2 = 3008
+RES_MDX_K2 = 3008
 
 # Extension map (type ID → file extension)
 RES_EXT = {
     RES_TGA:    '.tga',
     RES_WAV:    '.wav',
     RES_TPC:    '.tpc',
-    0x07D0:     '.mdl',   # MDL (binary model)
+    RES_MDL:    '.mdl',
     RES_MDX:    '.mdx',
     RES_2DA:    '.2da',
     RES_UTC:    '.utc',
@@ -97,7 +86,6 @@ RES_EXT = {
     RES_NCS:    '.ncs',
     RES_NDB:    '.ndb',
     RES_SSF:    '.ssf',
-    RES_FAC:    '.fac',
     RES_UTM:    '.utm',
     RES_UTR:    '.utr',
     RES_UTE:    '.ute',
@@ -105,20 +93,24 @@ RES_EXT = {
     RES_UTW:    '.utw',
     RES_PTM:    '.ptm',
     RES_PTT:    '.ptt',
-    0x0004:     '.wav',
-    0x0006:     '.plt',
-    0x0007:     '.ini',
-    0x000A:     '.txt',
-    0x0BB8:     '.erf',
-    0x0BB9:     '.are',
-    0x07EC:     '.2da',  # KotOR 2 2DA variant
+    RES_PLT:    '.plt',
+    RES_INI:    '.ini',
+    RES_TXT:    '.txt',
+    RES_BIC:    '.bic',
+    RES_GFF:    '.gff',
+    RES_SAV:    '.sav',
+    RES_TXI:    '.txi',
+    RES_GIT:    '.git',
+    RES_LYT:    '.lyt',
+    RES_VIS:    '.vis',
+    RES_ERF:    '.erf',
 }
 
 # Human-readable type names
 RES_NAMES = {
     RES_TGA:    'TGA Texture',
     RES_TPC:    'TPC Texture',
-    0x07D0:     'Binary MDL',
+    RES_MDL:    'Binary MDL',
     RES_MDX:    'MDX Vertex Data',
     RES_2DA:    '2DA Table',
     RES_UTC:    'Creature Template',
@@ -141,6 +133,10 @@ RES_NAMES = {
     RES_UTT:    'Trigger',
     RES_UTW:    'Waypoint',
     RES_WAV:    'WAV Audio',
+    RES_TXI:    'Texture Info',
+    RES_GIT:    'Area Instances',
+    RES_LYT:    'Layout',
+    RES_VIS:    'Visibility',
 }
 
 

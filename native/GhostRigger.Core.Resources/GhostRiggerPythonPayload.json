@@ -27,7 +27,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_ASSETS_RESOURCE_MANAGER",
             "source_path": "src/core/assets/resource_manager.py",
             "packaged_path": "Python/src/core/assets/resource_manager.py",
-            "sha256": "2cc577431d544188b868e42cc110192d96ffc4e942091a8bd8b006dc750c479d"
+            "sha256": "626690bf63a194ce2b2150d69ab6b138d0bde46dc96bda0164a4110a3511b3f0"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_GAME_INIT",
@@ -39,7 +39,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_GAME_GAME_LIBRARY_EXT",
             "source_path": "src/core/game/game_library_ext.py",
             "packaged_path": "Python/src/core/game/game_library_ext.py",
-            "sha256": "87b91541c79d6d26c0609700728c6cfc645340acc12c459ef5a1881138dc2fb9"
+            "sha256": "7a1751c007f10d31f9ffdfa9b9253894cebc6c8fe5a6018df03294fe3be1a9ac"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_GAME_IMPORT_NORMALISATION",
@@ -51,7 +51,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_GAME_KOTOR_INSTALL",
             "source_path": "src/core/game/kotor_install.py",
             "packaged_path": "Python/src/core/game/kotor_install.py",
-            "sha256": "70db29634db2bc696ebc0c33fcbcb434c5924f37efb58072999ad31bb65db3e1"
+            "sha256": "3f78f173b07ff8c2cd41fc67837432d34d3f0d02215b56d1c3a5aa10787e67b6"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_GAME_KOTOR_LOADER",
@@ -147,7 +147,7 @@
             "resource_name": "PYTHON_PAYLOAD_RESOURCES_GAME_LIBRARY",
             "source_path": "src/resources/game_library.py",
             "packaged_path": "Python/src/resources/game_library.py",
-            "sha256": "55483bac5cb25efe677f80cbaa140275d905f3292fcba3e9d2bb6ea33fbb148e"
+            "sha256": "8d81a636b52f3a13f86bd19ee8f40567a4d0297818c244d4f195871dfcbcc3b5"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_RESOURCES_KOTOR_UTC_TEMPLATE_CATALOG",

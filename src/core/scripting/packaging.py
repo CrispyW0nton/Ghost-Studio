@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import struct
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,6 +29,7 @@ from .project import NarrativeProject, NarrativeProjectService
 OVERRIDE_STAGE_FILE_TYPE = "GhostStudioOverrideStage"
 PACKAGE_MANIFEST_FILE_TYPE = "GhostStudioNarrativePackage"
 _RESREF_PATTERN = re.compile(r"^[a-z0-9_]{1,16}$")
+_READ_ARCHIVE_RESREF_PATTERN = re.compile(r"^[a-z0-9_-]{1,16}$")
 _STOCK_ARCHIVE_RESREF_PATTERN = re.compile(r"^[a-z0-9_+!\-]{1,16}$")
 _ARCHIVE_RESOURCE_TYPES = {"erf", "mod", "rim", "sav"}
 _GLOBAL_INSTALL_RESOURCE_TYPES = {"tlk"}
@@ -111,8 +113,10 @@ class PackageResource:
     data: bytes
     source_asset_id: str = ""
 
+    _normalize_resref = staticmethod(_resref)
+
     def __post_init__(self) -> None:
-        object.__setattr__(self, "resref", _resref(self.resref))
+        object.__setattr__(self, "resref", self._normalize_resref(self.resref))
         object.__setattr__(self, "restype", _resource_type(self.restype).extension.lower())
         object.__setattr__(self, "data", bytes(self.data or b""))
         object.__setattr__(self, "source_asset_id", str(self.source_asset_id or ""))
@@ -167,6 +171,16 @@ class PackageResource:
             source.read_bytes(),
             source_asset_id,
         )
+
+
+class _InspectedLegacyResource(PackageResource):
+    """An on-disk identity that cannot be used as an authored resource."""
+
+    @staticmethod
+    def _normalize_resref(resref: str) -> str:
+        if not _READ_ARCHIVE_RESREF_PATTERN.fullmatch(resref):
+            raise ValueError(f"Invalid narrative archive resource identifier: {resref!r}")
+        return resref
 
 
 @dataclass(frozen=True)
@@ -299,6 +313,8 @@ def _project_resources(project: NarrativeProject, *, include_source: bool) -> tu
 
 def _validated_resources(resources: Iterable[PackageResource]) -> tuple[PackageResource, ...]:
     rows = tuple(row if isinstance(row, PackageResource) else PackageResource(**row) for row in resources)
+    if any(isinstance(row, _InspectedLegacyResource) for row in rows):
+        raise ValueError("Inspected legacy archive members are read-only.")
     identities: dict[tuple[str, str], bytes] = {}
     unique: list[PackageResource] = []
     for row in rows:
@@ -340,21 +356,27 @@ def inspect_narrative_archive(source: str | Path | bytes | bytearray) -> Narrati
     source_path = Path(source) if isinstance(source, (str, Path)) else None
     data = source_path.read_bytes() if source_path is not None else bytes(source)
     archive = read_erf(data)
-    rows = tuple(
-        sorted(
-            (
-                PackageResource(str(resource.resref), resource.restype.extension, bytes(resource.data))
-                for resource in archive
-            ),
-            key=lambda row: (row.resref, row.restype),
-        )
-    )
+    entry_count, key_offset = struct.unpack_from("<I4xI", data, 16)
+    key_offset = key_offset or 160  # Match PyKotor's implicit V1 key offset.
+    if len(archive) != entry_count:
+        raise ValueError("Narrative archive contains duplicate resource keys.")
+    rows: list[PackageResource] = []
+    for index, resource in enumerate(archive):
+        # Check the on-disk identity before accepting PyKotor's decoded member.
+        raw_name, type_id = struct.unpack_from("<16s4xH", data, key_offset + index * 24)
+        name = raw_name.rstrip(b"\0").decode("ascii")
+        extension = resource.restype.extension
+        if name != str(resource.resref) or type_id != _resource_type(extension).type_id:
+            raise ValueError(f"Narrative archive resource key changed during decoding: {name!r}, {type_id}")
+        resref = name.lower()
+        row_type = PackageResource if _RESREF_PATTERN.fullmatch(resref) else _InspectedLegacyResource
+        rows.append(row_type(resref, extension, resource.data))
     # A .sav intentionally has a physical ``MOD `` signature.  Preserve the
     # logical container type when a path supplies that otherwise-lost context.
     logical_type = "SAV" if source_path is not None and source_path.suffix.casefold() == ".sav" else str(archive.erf_type.name)
     return NarrativePackageInspection(
         logical_type,
-        rows,
+        tuple(sorted(rows, key=lambda row: (row.resref, row.restype))),
         _sha256(data),
         len(data),
     )
@@ -363,7 +385,8 @@ def inspect_narrative_archive(source: str | Path | bytes | bytearray) -> Narrati
 def _readback_matches(payload: bytes, expected: Sequence[PackageResource], archive_type: str) -> bool:
     inspection = inspect_narrative_archive(payload)
     expected_map = {row.identity: row.data for row in expected}
-    actual_map = {row.identity: row.data for row in inspection.resources}
+    # Archive write readback still enforces authored names.
+    actual_map = {(_resref(row.resref), row.restype): row.data for row in inspection.resources}
     expected_type = archive_type.upper()
     physical_type = "MOD" if expected_type == "SAV" else expected_type
     return inspection.archive_type == physical_type and actual_map == expected_map

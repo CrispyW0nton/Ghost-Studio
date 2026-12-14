@@ -39,7 +39,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_ASSETS_RESOURCE_MANAGER",
             "source_path": "src/core/assets/resource_manager.py",
             "packaged_path": "Python/src/core/assets/resource_manager.py",
-            "sha256": "2cc577431d544188b868e42cc110192d96ffc4e942091a8bd8b006dc750c479d"
+            "sha256": "626690bf63a194ce2b2150d69ab6b138d0bde46dc96bda0164a4110a3511b3f0"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_PORTS_INIT",
@@ -153,7 +153,7 @@
             "resource_name": "PYTHON_PAYLOAD_RESOURCES_GAME_LIBRARY",
             "source_path": "src/resources/game_library.py",
             "packaged_path": "Python/src/resources/game_library.py",
-            "sha256": "55483bac5cb25efe677f80cbaa140275d905f3292fcba3e9d2bb6ea33fbb148e"
+            "sha256": "8d81a636b52f3a13f86bd19ee8f40567a4d0297818c244d4f195871dfcbcc3b5"
         }
     ]
 }

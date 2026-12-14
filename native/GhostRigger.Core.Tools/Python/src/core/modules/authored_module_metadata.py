@@ -146,7 +146,9 @@ def _rgb(value: RGB) -> int:
     red = max(0, min(255, int(value[0])))
     green = max(0, min(255, int(value[1])))
     blue = max(0, min(255, int(value[2])))
-    return (red << 16) | (green << 8) | blue
+    # Odyssey ARE color DWORDs place red in the low byte. This is also
+    # the order used by PyKotor Color.rgb_integer and the DXM_101 K2 witness.
+    return red | (green << 8) | (blue << 16)
 
 
 def _byte(value: bool) -> int:

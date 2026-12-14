@@ -132,13 +132,13 @@ int extension_to_resource_type(std::string_view extension) noexcept {
         return 2012;
     }
     if (ext == "ifo") {
-        return 2013;
-    }
-    if (ext == "txi") {
         return 2014;
     }
+    if (ext == "txi") {
+        return 2022;
+    }
     if (ext == "git") {
-        return 2015;
+        return 2023;
     }
     if (ext == "wok") {
         return 2016;
@@ -147,13 +147,13 @@ int extension_to_resource_type(std::string_view extension) noexcept {
         return 2017;
     }
     if (ext == "utc") {
-        return 2023;
+        return 2027;
     }
     if (ext == "dlg") {
         return 2029;
     }
     if (ext == "utd") {
-        return 2038;
+        return 2042;
     }
     if (ext == "utp") {
         return 2044;
@@ -169,6 +169,27 @@ int extension_to_resource_type(std::string_view extension) noexcept {
     }
     if (ext == "mdx") {
         return 3008;
+    }
+    if (ext == "uti") {
+        return 2025;
+    }
+    if (ext == "utt") {
+        return 2032;
+    }
+    if (ext == "uts") {
+        return 2035;
+    }
+    if (ext == "ute") {
+        return 2040;
+    }
+    if (ext == "utm") {
+        return 2051;
+    }
+    if (ext == "utw") {
+        return 2058;
+    }
+    if (ext == "pth") {
+        return 3003;
     }
     if (ext == "mod") {
         return 3011;
@@ -198,21 +219,21 @@ const char* resource_type_to_extension(int resource_type) noexcept {
         return "ncs";
     case 2012:
         return "are";
-    case 2013:
-        return "ifo";
     case 2014:
+        return "ifo";
+    case 2022:
         return "txi";
-    case 2015:
+    case 2023:
         return "git";
     case 2016:
         return "wok";
     case 2017:
         return "2da";
-    case 2023:
+    case 2027:
         return "utc";
     case 2029:
         return "dlg";
-    case 2038:
+    case 2042:
         return "utd";
     case 2044:
         return "utp";
@@ -224,6 +245,20 @@ const char* resource_type_to_extension(int resource_type) noexcept {
         return "tpc";
     case 3008:
         return "mdx";
+    case 2025:
+        return "uti";
+    case 2032:
+        return "utt";
+    case 2035:
+        return "uts";
+    case 2040:
+        return "ute";
+    case 2051:
+        return "utm";
+    case 2058:
+        return "utw";
+    case 3003:
+        return "pth";
     case 3011:
         return "mod";
     default:

@@ -281,9 +281,9 @@ class TextureCache:
             # 3. Load from BIF/ERF archive via GameLibrary
             if not txi_str and game_library is not None:
                 try:
-                    # TXI resource type ID = 1448 (RES_TXI from game_library.py)
-                    _RES_TXI = 1448
-                    raw = game_library.get_resource_data(clean, _RES_TXI, game_tag)
+                    from src.resources.game_library import RES_TXI
+
+                    raw = game_library.get_resource_data(clean, RES_TXI, game_tag)
                     if raw:
                         txi_str = raw.decode('utf-8', errors='replace').strip()
                         if txi_str:

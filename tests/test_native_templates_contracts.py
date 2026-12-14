@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import os
 from pathlib import Path
 
 from src.core.templates import template_builder, twoda
@@ -10,16 +11,16 @@ from src.core.templates.twoda import TwoDA, TwoDARow, _split_2da_line
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DLL = ROOT / "build" / "vs" / "x64" / "Release" / "GhostRigger.Core.IO.dll"
+DLL = Path(os.environ.get("GHOSTRIGGER_TEMPLATES") or
+           ROOT / "build" / "vs" / "x64" / "Release" / "GhostRigger.Core.IO.dll")
 PROJECT = ROOT / "native" / "GhostRigger.Core.IO" / "GhostRigger.Core.IO.vcxproj"
 FILTERS = ROOT / "native" / "GhostRigger.Core.IO" / "GhostRigger.Core.IO.vcxproj.filters"
-HEADER = ROOT / "native" / "GhostRigger.Core.IO" / "Public" / "TemplateContracts.h"
-SOURCE = ROOT / "native" / "GhostRigger.Core.IO" / "Private" / "TemplateContracts.cpp"
+HEADER = PROJECT.parent / "Public" / "TwoDA" / "TemplateContracts.h"
+SOURCE = PROJECT.parent / "Private" / "TwoDA" / "TemplateContracts.cpp"
 
 
 def _dll() -> ctypes.CDLL:
     lib = ctypes.CDLL(str(DLL))
-    lib.gr_templates_capabilities_json.restype = ctypes.c_char_p
     lib.gr_templates_normalize_game_version.argtypes = [ctypes.c_char_p]
     lib.gr_templates_normalize_game_version.restype = ctypes.c_char_p
     lib.gr_templates_humanoid_bone_count.argtypes = [ctypes.c_char_p]
@@ -130,10 +131,10 @@ def test_templates_contracts_are_explicit_in_visual_studio_project() -> None:
     source_text = SOURCE.read_text(encoding="utf-8")
     header_text = HEADER.read_text(encoding="utf-8")
 
-    assert 'ClCompile Include="Private\\TemplateContracts.cpp"' in project_text
-    assert 'ClInclude Include="Public\\TemplateContracts.h"' in project_text
-    assert "<Filter>Private</Filter>" in filters_text
-    assert "<Filter>Public</Filter>" in filters_text
+    assert 'ClCompile Include="Private\\TwoDA\\TemplateContracts.cpp"' in project_text
+    assert 'ClInclude Include="Public\\TwoDA\\TemplateContracts.h"' in project_text
+    assert "<Filter>Private\\TwoDA</Filter>" in filters_text
+    assert "<Filter>Public\\TwoDA</Filter>" in filters_text
     assert "namespace ghostrigger::core::templates::core::templates::contracts" in source_text
     assert "namespace ghostrigger::core::templates::core::templates::contracts" in header_text
 
@@ -146,11 +147,16 @@ def test_templates_contracts_are_explicit_in_visual_studio_project() -> None:
 
 def test_templates_capabilities_document_native_and_python_boundaries() -> None:
     lib = _dll()
+    lib.gr_templates_capabilities_json.restype = ctypes.c_char_p
     capabilities = json.loads(lib.gr_templates_capabilities_json().decode("utf-8"))
-    schema = json.loads(lib.gr_templates_contracts_schema_json().decode("utf-8"))
 
     assert capabilities["templates_contracts_native"] is True
     assert capabilities["templates_runtime_python_fallback"] is True
+
+
+def test_templates_schema_documents_twoda_boundary() -> None:
+    lib = _dll()
+    schema = json.loads(lib.gr_templates_contracts_schema_json().decode("utf-8"))
     assert schema["schema"] == "templates_contracts_native.v1"
     assert "ASCII 2DA line tokenization" in schema["native_scope"]
     assert "KotorModel construction" in schema["python_fallback"]

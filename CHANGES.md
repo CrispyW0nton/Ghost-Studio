@@ -1,5 +1,22 @@
 # Changes
 
+## 2026-12-14 - Ghost Studio 6.1.1 for Windows
+
+- Owner: LordVaderCW
+- Intersects: 2973b1d8 (Windows packaging), e30ddf18 (shared/main-sync).
+- Correct game archive resource identifiers and GFF vector field handling.
+  Keep the selected game explicit in MCP resource lookups and preserve
+  legacy member names when inspecting existing modules.
+- Handle short and zero-length binary 2DA pools with bounded recovery,
+  preserve room rendering data and build the native game, asset and
+  template implementations in the Windows DLLs.
+- Refresh the embedded Python manifests, installer branding and pinned
+  source links for the filtered offline package.
+- Verification: built x64 Release and the branded setup. Focused archive,
+  table, native, MCP and packaging tests passed (238 passed, one optional
+  K1 fixture skipped). Loaded c_rancor in the packaged Qt shell and filtered
+  18,788 synthetic scene browser entries. Verified the distribution manifest.
+
 ## 2026-12-13 - Supply Windows source, notices and a filtered distribution
 
 - Owner: LordVaderCW

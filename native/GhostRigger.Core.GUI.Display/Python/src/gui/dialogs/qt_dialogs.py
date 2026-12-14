@@ -62,7 +62,7 @@ class QtAboutDialog(QtWidgets.QDialog):
         self.setSizeGripEnabled(False)
         self._company_buttons: list[QtWidgets.QPushButton] = []
 
-        version = str(getattr(parent, "APP_VERSION", "") or "6.1.0")
+        version = str(getattr(parent, "APP_VERSION", "") or "6.1.1")
         app_title = str(getattr(parent, "APP_TITLE", "") or "GhostStudio")
         title = app_title.split("//", 1)[0].strip() or "GhostStudio"
         subtitle = "Odyssey Engine Pipeline  //  KotOR 1 & 2 TSL"

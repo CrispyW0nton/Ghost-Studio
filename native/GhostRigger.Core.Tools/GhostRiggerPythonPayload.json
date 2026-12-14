@@ -27,7 +27,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_ASSETS_RESOURCE_MANAGER",
             "source_path": "src/core/assets/resource_manager.py",
             "packaged_path": "Python/src/core/assets/resource_manager.py",
-            "sha256": "2cc577431d544188b868e42cc110192d96ffc4e942091a8bd8b006dc750c479d"
+            "sha256": "626690bf63a194ce2b2150d69ab6b138d0bde46dc96bda0164a4110a3511b3f0"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_CAMERA_INIT",
@@ -141,7 +141,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_GAME_GAME_LIBRARY_EXT",
             "source_path": "src/core/game/game_library_ext.py",
             "packaged_path": "Python/src/core/game/game_library_ext.py",
-            "sha256": "87b91541c79d6d26c0609700728c6cfc645340acc12c459ef5a1881138dc2fb9"
+            "sha256": "7a1751c007f10d31f9ffdfa9b9253894cebc6c8fe5a6018df03294fe3be1a9ac"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_GIZMO_TRANSFORM_CONTROLLER",
@@ -699,7 +699,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_EXPORT",
             "source_path": "src/core/modules/authored_module_export.py",
             "packaged_path": "Python/src/core/modules/authored_module_export.py",
-            "sha256": "83d3b173e500e934a103980027265eeb587dfdae07425b63b4a185d26e1c9677"
+            "sha256": "617867e670f74cf70c71c56a2437e79a07d4a86d318dc879d7d2b6708f2082f5"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_KMAP_BRIDGE",
@@ -723,7 +723,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_METADATA",
             "source_path": "src/core/modules/authored_module_metadata.py",
             "packaged_path": "Python/src/core/modules/authored_module_metadata.py",
-            "sha256": "5ecff5827a3066234e951458b8f388c408689b3a7b43bd7ecbefc70944d07364"
+            "sha256": "49939695c28fd0d1a18089ba6df7d1a5bf8fdaaaf2f3ed2ab120b369e5d7ec75"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_AUTHORED_MODULE_OBJECTS",
@@ -1323,7 +1323,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_SCENE_MODULE_SCENE_IMPORT",
             "source_path": "src/core/scene/module_scene_import.py",
             "packaged_path": "Python/src/core/scene/module_scene_import.py",
-            "sha256": "a4a2593731413b159d23efbb15565bc6bc1cd88af1225f18eece17df26ce7cd2"
+            "sha256": "a58ba08d6de5127ea0107d49d66c2fab47aa574384dbbac3626408e67bfe3258"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCENE_SCENE_MANAGER",
@@ -2409,7 +2409,7 @@
             "resource_name": "PYTHON_PAYLOAD_RESOURCES_GAME_LIBRARY",
             "source_path": "src/resources/game_library.py",
             "packaged_path": "Python/src/resources/game_library.py",
-            "sha256": "55483bac5cb25efe677f80cbaa140275d905f3292fcba3e9d2bb6ea33fbb148e"
+            "sha256": "8d81a636b52f3a13f86bd19ee8f40567a4d0297818c244d4f195871dfcbcc3b5"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_SEQUENCE_INIT",

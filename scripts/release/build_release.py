@@ -1,7 +1,7 @@
 """Build Ghost Studio (Release x64) and package the Windows release zip.
 
 Usage:
-    python scripts/release/build_release.py --version 6.1.0 [--skip-build] [--msbuild PATH]
+    python scripts/release/build_release.py --version 6.1.1 [--skip-build] [--msbuild PATH]
 
 Output: build/release/GhostStudio-v<version>-win64.zip plus a .sha256 file.
 
@@ -224,11 +224,11 @@ def pack(stage_dir: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--version", required=True, help="release version, e.g. 6.1.0")
+    parser.add_argument("--version", required=True, help="release version, e.g. 6.1.1")
     parser.add_argument("--skip-build", action="store_true", help="package the existing Release build")
     parser.add_argument("--msbuild", help="path to MSBuild.exe")
     args = parser.parse_args()
-    if args.version != "6.1.0":
+    if args.version != "6.1.1":
         parser.error("Review the version-specific Windows notices and source lock before changing versions")
     if not args.skip_build:
         build(find_msbuild(args.msbuild))

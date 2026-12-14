@@ -30,9 +30,9 @@ Resource type constants (NWN / KotOR)
 RES_MDL  = 2002   .mdl  model geometry
 RES_MDX  = 3008   .mdx  model vertex data
 RES_TPC  = 3007   .tpc  TPC texture (binary)
-RES_TGA  = 3 (or 3002)  .tga  TGA texture
-RES_TXI  = 2014   .txi  texture parameters
-RES_UTC  = 2023   .utc  creature template
+RES_TGA  = 3            .tga  TGA texture
+RES_TXI  = 2022   .txi  texture parameters
+RES_UTC  = 2027   .utc  creature template
 RES_ARE  = 2012   .are  area
 RES_GFF  = 2037   .gff
 """
@@ -56,17 +56,17 @@ RES_TXT  = 10
 RES_MDL  = 2002
 RES_NSS  = 2009   # NB: 2009 is NSS script source; MDX is 3008
 RES_MDX  = 3008
-RES_TXI  = 2014
+RES_TXI  = 2022
 RES_ARE  = 2012
-RES_IFO  = 2013
-RES_UTC  = 2023
+RES_IFO  = 2014
+RES_UTC  = 2027
 RES_DLG  = 2029
 RES_TPC  = 3007
 RES_LYT  = 3000
 RES_VIS  = 3001
 RES_PTH  = 3003
 RES_2DA  = 2017
-RES_GIT  = 2015
+RES_GIT  = 2023
 
 # Extension ↔ type mapping (lowercase)
 EXT_TO_TYPE: Dict[str, int] = {

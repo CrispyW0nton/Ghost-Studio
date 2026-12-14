@@ -651,7 +651,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_RENDERING_FRAME_CORE_TEXTURE_CACHE",
             "source_path": "src/core/rendering/frame_core/texture_cache.py",
             "packaged_path": "Python/src/core/rendering/frame_core/texture_cache.py",
-            "sha256": "542062c91764be1d4715059caefe428c0fcf20aad45321ffc649fe27fc9b628d"
+            "sha256": "6206e306e6c9b1f9f3aab8b3384aef2f817c2ed149fe9ee7b6cef3069c92ea2d"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_RENDERING_GPU_DEBUG_TABLES",

@@ -28,14 +28,14 @@ def _load_game_dll() -> ctypes.CDLL:
 def test_game_project_declares_resource_type_files_and_exports() -> None:
     project = (PROJECT_DIR / "GhostRigger.Core.Resources.vcxproj").read_text(encoding="utf-8")
     filters = (PROJECT_DIR / "GhostRigger.Core.Resources.vcxproj.filters").read_text(encoding="utf-8")
-    package_header = (PROJECT_DIR / "Public" / "GhostRiggerGame.h").read_text(encoding="utf-8")
-    public_header = (PROJECT_DIR / "Public" / "ResourceTypes.h").read_text(encoding="utf-8")
-    implementation = (PROJECT_DIR / "Private" / "ResourceTypes.cpp").read_text(encoding="utf-8")
+    package_header = (PROJECT_DIR / "Public" / "Resources_Game" / "GhostRiggerGame.h").read_text(encoding="utf-8")
+    public_header = (PROJECT_DIR / "Public" / "Resources_Game" / "ResourceTypes.h").read_text(encoding="utf-8")
+    implementation = (PROJECT_DIR / "Private" / "Resources_Game" / "ResourceTypes.cpp").read_text(encoding="utf-8")
 
-    assert '<ClInclude Include="Public\\ResourceTypes.h" />' in project
-    assert '<ClCompile Include="Private\\ResourceTypes.cpp" />' in project
-    assert '<Filter>Public</Filter>' in filters
-    assert '<Filter>Private</Filter>' in filters
+    assert '<ClInclude Include="Public\\Resources_Game\\ResourceTypes.h" />' in project
+    assert '<ClCompile Include="Private\\Resources_Game\\ResourceTypes.cpp">' in project
+    assert '<Filter>Public\\Resources_Game</Filter>' in filters
+    assert '<Filter>Private\\Resources_Game</Filter>' in filters
     assert "gr_game_resource_type_name" in package_header
     assert "namespace ghostrigger::core::game::core::game::resource_types" in public_header
     assert "namespace ghostrigger::core::game::core::game::resource_types" in implementation
@@ -48,7 +48,7 @@ def test_native_resource_type_names_and_extensions_match_python_registry() -> No
     assert DLL_PATH.exists(), f"Build Release first: {DLL_PATH}"
     dll = _load_game_dll()
 
-    resource_types = sorted(set(game_library_ext.RES_NAMES) | set(game_library_ext.RES_EXT) | {0x1234, 0xFFFF})
+    resource_types = sorted(set(game_library_ext.RES_NAMES) | set(game_library_ext.RES_EXT) | {2000, 2028, 0x1234, 0xFFFF})
     for resource_type in resource_types:
         native_name = dll.gr_game_resource_type_name(resource_type).decode("utf-8")
         native_ext = dll.gr_game_resource_type_extension(resource_type).decode("utf-8")
