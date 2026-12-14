@@ -1,0 +1,5 @@
+Noto Sans Regular, Copyright 2015-2021 Google LLC. All Rights Reserved.
+Noto Sans Arabic Regular, Copyright 2015-2020 Google LLC. All Rights Reserved.
+Noto Sans Devanagari Regular, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
+Noto Sans Symbols Regular, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/symbols)
+All four unchanged fonts are distributed under SIL OFL 1.1. See OFL-1.1.txt.
