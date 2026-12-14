@@ -12,6 +12,7 @@ import re
 from io import BytesIO
 from typing import Any, Dict, List, Optional
 
+from kotormcp.adapters import read_explicit_2da
 from kotormcp.schemas import JournalOverviewInput, Lookup2daInput, LookupTlkInput
 from kotormcp.state import load_installation, resolve_game
 from kotormcp.utils import json_content
@@ -207,8 +208,10 @@ async def handle_lookup_2da(arguments: Dict[str, Any]) -> Dict[str, Any]:
         return json_content({"error": "Specify game (k1/k2)."})
     try:
         explicit_path = arguments.get("path")
-        installation = load_installation(game, explicit_path)
-        data = _load_2da_bytes(installation, inp.table_name)
+        if explicit_path is None:
+            data = _load_2da_bytes(load_installation(game), inp.table_name)
+        else:
+            data = read_explicit_2da(explicit_path, inp.table_name)
         if data is None:
             return json_content({"error": f"2DA table '{inp.table_name}' not found."})
         table = _read_2da_any(data)

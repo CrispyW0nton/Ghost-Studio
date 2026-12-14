@@ -25,8 +25,8 @@ Field types (from BioWare GFF spec):
     13 Binary       4-byte size + raw bytes
     14 Struct       embedded struct (field_index = struct array index)
     15 List         list of struct indices
-    16 Position     3 × float32 (x, y, z)
-    17 Rotation     4 × float32 (quaternion x, y, z, w)
+    16 Orientation  4 × float32 (quaternion x, y, z, w)
+    17 Position     3 × float32 (x, y, z)
 """
 from __future__ import annotations
 
@@ -55,8 +55,8 @@ class GffFieldType(IntEnum):
     BINARY          = 13
     STRUCT          = 14
     LIST            = 15
-    POSITION        = 16
-    ROTATION        = 17
+    POSITION        = 17
+    ROTATION        = 16
 
 
 # ─── Compound value types ─────────────────────────────────────────────────────

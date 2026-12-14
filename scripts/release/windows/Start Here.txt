@@ -1,8 +1,8 @@
 GHOST STUDIO    /    KOTOR I + II
-6.1.0   •   Windows x64   •   Build fb593ee2 (package 2)   •   13 December 2026
+6.1.1   •   Windows x64   •   Source tag v6.1.1   •   14 December 2026
 
 INSTALL
-Extract the download to a new folder. Run GhostStudio-6.1.0-r2-Setup-x64.exe.
+Extract the download to a new folder. Run GhostStudio-6.1.1-Setup-x64.exe.
 Install outside your game, Override folder, saves and working projects.
 The default installation is per user in %LOCALAPPDATA%\Programs\Ghost Studio.
 The desktop shortcut is optional. Setup is unsigned. Verify the SHA-256

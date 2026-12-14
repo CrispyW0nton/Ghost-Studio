@@ -177,7 +177,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_TEMPLATES_TWODA",
             "source_path": "src/core/templates/twoda.py",
             "packaged_path": "Python/src/core/templates/twoda.py",
-            "sha256": "c37ec133893564728e8cc6ed0da6b5d9bc907c344379fde8d3a4755dcb792e4a"
+            "sha256": "54be050fdf5029abe45323b792b07feb5ae8b475dcefe6219c30a7973bf20bb7"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_FORMATS_INIT",
@@ -195,7 +195,7 @@
             "resource_name": "PYTHON_PAYLOAD_FORMATS_GFF_TYPES",
             "source_path": "src/formats/gff_types.py",
             "packaged_path": "Python/src/formats/gff_types.py",
-            "sha256": "6853280006d821967f93337e2ad4643cd984698102be44480e68e34f8e74f741"
+            "sha256": "e0464a1153f343915e3e456ce78ba409dedc74a506f43933144433ba16ab63d2"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_FORMATS_GFF_WRITER",

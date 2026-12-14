@@ -49,12 +49,21 @@ native/GhostRigger.Core.IO.MDL/**/*.py[cod]
 # the repo — same pattern as /tools/* / !/tools/model_inspector.py.  Using
 # /tests/* instead of /tests/ so re-inclusion patterns resolve.
 /tests/*
+!/tests/test_gff_vector_ids.py
+!/tests/test_game_library_archive_ids.py
+!/tests/test_typed_resource_consumers.py
+!/tests/test_tpc_writer_rows.py
 !/tests/test_unreal_level_import.py
 !/tests/test_unreal_import_gpu_culling.py
 !/tests/__init__.py
 !/tests/conftest.py
 !/tests/test_core_contracts.py
 !/tests/test_mdl_auto_import.py
+!/tests/test_twoda_binary_fallback.py
+!/tests/test_game_library_rim.py
+!/tests/test_narrative_archive_read.py
+!/tests/test_twoda_zero_pool_extent.py
+!/tests/test_twoda_short_pool_extent.py
 !/tests/test_content_browser_panel.py
 !/tests/test_regression.py
 !/tests/test_resource_manager_revision_concurrency.py

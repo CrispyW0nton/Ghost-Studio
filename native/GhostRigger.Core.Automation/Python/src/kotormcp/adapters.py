@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import sys
 from io import BytesIO
 from pathlib import Path
@@ -41,6 +42,7 @@ from kotormcp.ports import (
     ModelParserPort,
     ResourceEntry,
 )
+from kotormcp.utils.path_safety import resolve_and_validate_under_base
 
 log = logging.getLogger(__name__)
 
@@ -95,6 +97,69 @@ def _resource_data_bytes(resource: Any) -> bytes:
     if hasattr(data, "read"):
         return data.read()
     return bytes(data)
+
+
+def read_explicit_2da(path: str, table_name: str) -> Optional[bytes]:
+    """Read a staged Override or installed 2DA within the caller's chosen root."""
+    from pykotor.extract.capsule import Capsule
+    from pykotor.extract.chitin import Chitin
+    from pykotor.extract.file import ResourceIdentifier
+    from pykotor.tools.misc import is_capsule_file
+
+    if not table_name.strip() or table_name in {".", ".."} or re.search(r'[\\/:<>"|?*\x00-\x1f]', table_name):
+        raise ValueError("Specify a plain 2DA table name.")
+    if not path.strip():
+        raise ValueError("Specify a nonempty installation directory.")
+    requested = Path(str(CaseAwarePath(path).expanduser()))
+    if requested.is_symlink() or getattr(os.path, "isjunction", lambda _: False)(requested):
+        raise ValueError("The explicit installation directory must not be a link.")
+    root = requested.resolve()
+    if not root.is_dir():
+        raise ValueError(f"Installation directory does not exist: {root}")
+
+    def rooted(candidate: Path) -> Path:
+        return resolve_and_validate_under_base(str(candidate), root)
+
+    override = rooted(CaseAwarePath(root, "Override"))
+    loose = rooted(CaseAwarePath(override, f"{table_name}.2da"))
+    if loose.is_file():
+        return loose.read_bytes()
+
+    key = rooted(CaseAwarePath(root, "chitin.key"))
+    if not key.is_file():
+        return None
+
+    # Resolve each tier before opening a lower-priority archive in a partial install.
+    installation = Installation(root)
+    query = ResourceIdentifier(table_name, ResourceType.TwoDA)
+    for tier in (SearchLocation.OVERRIDE, SearchLocation.MODULES):
+        if tier == SearchLocation.MODULES:
+            modules = rooted(installation.module_path())
+            if modules.is_dir():
+                for capsule in modules.iterdir():
+                    if is_capsule_file(capsule.name):
+                        rooted(capsule)
+        locations = installation.locations([query], [tier])[query]
+        if locations:
+            location = locations[0]
+            with rooted(location.filepath).open("rb") as stream:
+                stream.seek(location.offset)
+                return stream.read(location.size)
+
+    class RootedChitin(Chitin):
+        def read_bif(self, bif_path, keys, bif_filename):
+            super().read_bif(rooted(bif_path), keys, bif_filename)
+
+    try:
+        data = RootedChitin(key, base_path=root).resource(table_name, ResourceType.TwoDA)
+    except FileNotFoundError:
+        return None
+    if data is not None:
+        return data
+    patch = rooted(CaseAwarePath(root, "patch.erf"))
+    if patch.is_file() and installation.game().is_k1():
+        return Capsule(patch).resource(table_name, ResourceType.TwoDA)
+    return None
 
 
 # ── InstallationAdapter ────────────────────────────────────────────────────────

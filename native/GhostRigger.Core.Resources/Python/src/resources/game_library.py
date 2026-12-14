@@ -3,16 +3,7 @@ KotOR Game Resource Browser
 Reads KEY/BIF/ERF/RIM/MOD archives to extract MDL, MDX, TPC, TGA, 2DA files.
 Works directly on any KotOR 1 or KotOR 2 installation folder.
 
-CONFIRMED resource type IDs from chitin.key analysis:
-  - models.bif:   0x07D2 (MDL model files), 0x0BC0 (MDX vertex data)
-  - textures.bif: 0x0003 (TGA textures)
-  - items.bif:    0x07D2 (TPC textures – same type as MDL, differentiated by BIF name)
-  - 2da.bif:      0x07E1 (2DA tables)
-  - scripts.bif:  0x07D9 (UTC), 0x07DA (UTI)
-  - templates.bif: 0x07E9 (FAC), 0x07EB (WOK), 0x07ED (TLK), 0x07EE (JRL), etc.
-
-NOTE: MDL and TPC share type ID 0x07D2. Disambiguation is done via source BIF name.
-The _resources dict uses (resref_lower, res_type) tuple keys.
+Resource lookup uses (resref_lower, raw_archive_type) tuple keys.
 """
 
 import struct, os, logging, re
@@ -22,104 +13,101 @@ from dataclasses import dataclass, field
 
 log = logging.getLogger(__name__)
 
-# ── Resource Type IDs (CONFIRMED from KotOR 1 chitin.key analysis) ───────────
-# Type 0x07D2 is used for BOTH MDL models AND TPC textures in different BIFs.
-RES_TGA   = 0x0003   # 3    - TGA/lightmap texture
-RES_WAV   = 0x0004   # 4    - WAV audio
-RES_MDL   = 0x07D2   # 2002 - Binary MDL model (CONFIRMED: models.bif)
-RES_TPC   = 0x07D2   # 2002 - TPC texture (SAME type as MDL; items/party/player BIFs)
-RES_UTC   = 0x07D9   # 2009 - Creature template (GFF)
-RES_UTI   = 0x07DA   # 2010 - Item template (GFF)
-RES_UTS   = 0x07DC   # 2012 - Sound template (GFF)
-RES_UTE   = 0x07DD   # 2013 - Encounter template (GFF)
-RES_UTD   = 0x07DE   # 2014 - Door template (GFF)
-RES_UTP   = 0x07DF   # 2015 - Placeable template (GFF)
-RES_DLG   = 0x07E0   # 2016 - Dialog (GFF)
-RES_2DA   = 0x07E1   # 2017 - 2DA table (CONFIRMED: 2da.bif)
-RES_UTM   = 0x07E5   # 2021 - Merchant store (GFF)
-RES_IFO   = 0x07E6   # 2022 - Module info (GFF) / lightmap area IFO
-RES_ARE   = 0x07E7   # 2023 - Area (GFF)
-RES_FAC   = 0x07E9   # 2025 - Faction (GFF)
-RES_BIC   = 0x07EA   # 2026 - Character/save (GFF)
-RES_WOK   = 0x07EB   # 2027 - Walkmesh
-RES_TLK   = 0x07ED   # 2029 - Talk table
-RES_JRL   = 0x07EE   # 2030 - Journal (GFF)
-RES_UTR   = 0x07F0   # 2032 - Random encounter (GFF)
-RES_NCS   = 0x07F8   # 2040 - Compiled NWScript
-RES_NDB   = 0x07FA   # 2042 - Script debug
-RES_PTT   = 0x07FC   # 2044 - Plot template (GFF)
-RES_SSF   = 0x07FF   # 2047 - Sound set
-RES_ERF   = 0x0BB8   # 3000 - ERF/module archive
-RES_RIM   = 0x0BB9   # 3001 - RIM module
-RES_MDX   = 0x0BC0   # 3008 - MDX vertex data (CONFIRMED: models.bif)
-RES_MDX_K  = 0x0805  # 2053 - MDX alternate (seen in models.bif)
-RES_ANIM   = 0x0804  # 2052 - Animation (seen in models.bif)
-RES_TPC_ERF = 0x0BBF # 3007 - TPC texture stored in ERF/texture-pack archives
-
-# Legacy aliases kept for backward compatibility
-RES_TXI = 1448
+# KotOR resource type IDs from archive keys.
+RES_TGA = 3
+RES_WAV = 4
+RES_MDL = 2002
+RES_NSS = 2009
+RES_NCS = 2010
+RES_MOD = 2011
+RES_ARE = 2012
+RES_IFO = 2014
+RES_BIC = 2015
+RES_WOK = 2016
+RES_2DA = 2017
+RES_TLK = 2018
+RES_TXI = 2022
+RES_GIT = 2023
+RES_UTI = 2025
+RES_BTC = 2026
+RES_UTC = 2027
+RES_DLG = 2029
+RES_ITP = 2030
+RES_UTT = 2032
+RES_UTS = 2035
+RES_LTR = 2036
+RES_FAC = 2038
+RES_UTE = 2040
+RES_UTD = 2042
+RES_UTP = 2044
+RES_GUI = 2047
+RES_UTM = 2051
+RES_DWK = 2052
+RES_PWK = 2053
+RES_JRL = 2056
+RES_UTW = 2058
+RES_SSF = 2060
+RES_NDB = 2064
+RES_PTT = 2066
 RES_LYT = 3000
 RES_VIS = 3001
+RES_RIM = 3002
+RES_PTH = 3003
+RES_BWM = 3005
+RES_TPC = 3007
+RES_MDX = 3008
+RES_ERF = 9997
+RES_UTR = 20005
+RES_TPC_ERF = RES_TPC
 
-# Extension map – used for display only; resource lookup uses (resref, type) tuples
-RES_EXT_MAP = {
-    RES_TGA:  '.tga',    # 0x0003
-    RES_WAV:  '.wav',    # 0x0004
-    # Note: 0x07D2 is both MDL and TPC – we distinguish by context
-    0x07D2:   '.mdl',    # default for 0x07D2 (overridden for TPC by source BIF)
-    RES_MDX:  '.mdx',    # 0x0BC0
-    RES_2DA:  '.2da',    # 0x07E1
-    RES_UTC:  '.utc',    # 0x07D9
-    RES_UTI:  '.uti',    # 0x07DA
-    RES_UTS:  '.uts',    # 0x07DC
-    RES_UTE:  '.ute',    # 0x07DD
-    RES_UTD:  '.utd',    # 0x07DE
-    RES_UTP:  '.utp',    # 0x07DF
-    RES_DLG:  '.dlg',    # 0x07E0
-    RES_UTM:  '.utm',    # 0x07E5
-    RES_IFO:  '.ifo',    # 0x07E6
-    RES_ARE:  '.are',    # 0x07E7
-    RES_FAC:  '.fac',    # 0x07E9
-    RES_BIC:  '.bic',    # 0x07EA
-    RES_WOK:  '.wok',    # 0x07EB
-    RES_TLK:  '.tlk',    # 0x07ED
-    RES_JRL:  '.jrl',    # 0x07EE
-    RES_UTR:  '.utr',    # 0x07F0
-    RES_NCS:  '.ncs',    # 0x07F8
-    RES_NDB:  '.ndb',    # 0x07FA
-    RES_PTT:  '.ptt',    # 0x07FC
-    RES_SSF:  '.ssf',    # 0x07FF
-    RES_ERF:  '.erf',    # 0x0BB8
-    RES_RIM:  '.rim',    # 0x0BB9
-    RES_MDX:  '.mdx',    # 0x0BC0
-    RES_ANIM: '.anim',   # 0x0804
-    RES_MDX_K:'.mdx2',   # 0x0805
-    RES_TXI:  '.txi',    # 1448
+_RESOURCE_TYPES = {
+    RES_TGA: ('.tga', 'TGA Texture'),
+    RES_WAV: ('.wav', 'Audio (WAV)'),
+    RES_MDL: ('.mdl', 'MDL Model'),
+    RES_NSS: ('.nss', 'Script Source (NSS)'),
+    RES_NCS: ('.ncs', 'Script (NCS)'),
+    RES_MOD: ('.mod', 'Module Archive (MOD)'),
+    RES_ARE: ('.are', 'Area (ARE)'),
+    RES_IFO: ('.ifo', 'Module Info (IFO)'),
+    RES_BIC: ('.bic', 'Character (BIC)'),
+    RES_WOK: ('.wok', 'Walkmesh (WOK)'),
+    RES_2DA: ('.2da', '2DA Table'),
+    RES_TLK: ('.tlk', 'Talk Table (TLK)'),
+    RES_TXI: ('.txi', 'Texture Info (TXI)'),
+    RES_GIT: ('.git', 'Area Instances (GIT)'),
+    RES_UTI: ('.uti', 'Item (UTI)'),
+    RES_BTC: ('.btc', 'Creature Palette Template (BTC)'),
+    RES_UTC: ('.utc', 'Creature (UTC)'),
+    RES_DLG: ('.dlg', 'Dialog (DLG)'),
+    RES_ITP: ('.itp', 'Palette (ITP)'),
+    RES_UTT: ('.utt', 'Trigger (UTT)'),
+    RES_UTS: ('.uts', 'Sound (UTS)'),
+    RES_LTR: ('.ltr', 'Letter Table (LTR)'),
+    RES_FAC: ('.fac', 'Faction (FAC)'),
+    RES_UTE: ('.ute', 'Encounter (UTE)'),
+    RES_UTD: ('.utd', 'Door (UTD)'),
+    RES_UTP: ('.utp', 'Placeable (UTP)'),
+    RES_GUI: ('.gui', 'Interface (GUI)'),
+    RES_UTM: ('.utm', 'Merchant (UTM)'),
+    RES_DWK: ('.dwk', 'Door Walkmesh (DWK)'),
+    RES_PWK: ('.pwk', 'Placeable Walkmesh (PWK)'),
+    RES_JRL: ('.jrl', 'Journal (JRL)'),
+    RES_UTW: ('.utw', 'Waypoint (UTW)'),
+    RES_SSF: ('.ssf', 'Sound Set (SSF)'),
+    RES_NDB: ('.ndb', 'Script Debug (NDB)'),
+    RES_PTT: ('.ptt', 'Plot Template (PTT)'),
+    RES_LYT: ('.lyt', 'Layout (LYT)'),
+    RES_VIS: ('.vis', 'Visibility (VIS)'),
+    RES_RIM: ('.rim', 'Resource Image (RIM)'),
+    RES_PTH: ('.pth', 'Path (PTH)'),
+    RES_BWM: ('.bwm', 'Binary Walkmesh (BWM)'),
+    RES_TPC: ('.tpc', 'TPC Texture'),
+    RES_MDX: ('.mdx', 'MDX Vertex Data'),
+    RES_ERF: ('.erf', 'Resource Archive (ERF)'),
+    RES_UTR: ('.utr', 'UTR Resource'),
 }
-
-# Human-readable type names for UI display
-RES_TYPE_NAMES = {
-    RES_TGA:  'TGA Texture',
-    0x07D2:   'MDL / TPC',
-    RES_MDX:  'MDX Vertex Data',
-    RES_2DA:  '2DA Table',
-    RES_UTC:  'Creature (UTC)',
-    RES_UTI:  'Item (UTI)',
-    RES_UTS:  'Sound (UTS)',
-    RES_UTD:  'Door (UTD)',
-    RES_UTP:  'Placeable (UTP)',
-    RES_DLG:  'Dialog (DLG)',
-    RES_UTM:  'Merchant (UTM)',
-    RES_IFO:  'Module Info (IFO)',
-    RES_ARE:  'Area (ARE)',
-    RES_FAC:  'Faction (FAC)',
-    RES_WOK:  'Walkmesh (WOK)',
-    RES_TLK:  'Talk Table (TLK)',
-    RES_JRL:  'Journal (JRL)',
-    RES_NCS:  'Script (NCS)',
-    RES_SSF:  'Sound Set (SSF)',
-    RES_WAV:  'Audio (WAV)',
-}
+RES_EXT_MAP = {res_type: ext for res_type, (ext, _) in _RESOURCE_TYPES.items()}
+RES_TYPE_NAMES = {res_type: name for res_type, (_, name) in _RESOURCE_TYPES.items()}
 
 
 def res_ext(res_type: int) -> str:
@@ -140,44 +128,23 @@ class ResourceEntry:
     # source
     source_file: str = ""   # absolute path to BIF/ERF/RIM
     offset:      int = 0    # byte offset within source_file
-    bif_name:    str = ""   # original BIF name (for MDL/TPC disambiguation)
+    bif_name:    str = ""   # source container name
     # or inline data
     data:        Optional[bytes] = None
 
     @property
     def is_model(self) -> bool:
         """True if this is an MDL binary model file."""
-        if self.res_type != 0x07D2:
-            return False
-        # MDL models come from models.bif, party.bif, or player.bif
-        bn = self.bif_name.lower()
-        return ('models' in bn or 'party' in bn or 'player' in bn
-                or bn == '' or not bn)
+        return self.res_type == RES_MDL
 
     @property
     def is_texture(self) -> bool:
         """True if this is a TPC/TGA texture."""
-        if self.res_type == RES_TGA:
-            return True
-        # RES_TPC_ERF (0x0BBF) = TPC in ERF/TexturePack archive
-        if self.res_type == 0x0BBF:
-            return True
-        if self.res_type == 0x07D2:
-            # TPC textures come from items.bif, textures.bif, swpc_tex* etc.
-            # Also allow any BIF that doesn't look like a model BIF.
-            bn = self.bif_name.lower()
-            if ('models' in bn or 'party' in bn or 'player' in bn):
-                return False   # these are MDL model BIFs, not textures
-            # Everything else with type 0x07D2 that is NOT a model BIF is a texture
-            return True
-        return False
+        return self.res_type in (RES_TPC, RES_TGA)
 
     @property
     def ext(self) -> str:
-        """File extension based on type and source."""
-        if self.res_type == 0x07D2:
-            return '.mdl' if self.is_model else '.tpc'
-        return RES_EXT_MAP.get(self.res_type, f'.0x{self.res_type:04x}')
+        return res_ext(self.res_type)
 
     @property
     def filename(self) -> str:
@@ -198,8 +165,7 @@ class KEYBIFReader:
     Reads KEY + BIF archives (main KotOR data files).
     KEY file lists all resources; BIF files hold the actual data.
 
-    Resource lookup uses (resref_lower, res_type) tuples as keys to properly
-    handle the case where MDL (0x07D2) and TPC (0x07D2) share the same type ID.
+    Resource lookup uses (resref_lower, raw_archive_type) tuple keys.
     """
 
     def __init__(self, game_dir: str):
@@ -208,8 +174,6 @@ class KEYBIFReader:
         self._resources: Dict[Tuple[str, int], ResourceEntry] = {}
         # Secondary index for fast type queries
         self._by_type: Dict[int, List[ResourceEntry]] = {}
-        # For MDL/TPC disambiguation: track source BIF
-        self._mdl072_by_resref: Dict[str, List[ResourceEntry]] = {}
 
     def load(self):
         """Scan game_dir for chitin.key and load all BIF entries."""
@@ -273,7 +237,7 @@ class KEYBIFReader:
 
         # Read BIF file entries
         bif_paths: List[str] = []
-        bif_names: List[str] = []   # short BIF names for disambiguation
+        bif_names: List[str] = []   # short BIF names for source metadata
         o = bif_off
         for i in range(bif_count):
             file_size = struct.unpack_from('<I', data, o)[0]; o += 4
@@ -352,90 +316,18 @@ class KEYBIFReader:
                 bif_name=bif_short,
             )
 
-            # Store in primary index: use (resref, type) but for 0x07D2 we need
-            # to distinguish MDL vs TPC. Use bif_short as part of secondary key.
-            primary_key = (resref_l, res_type)
+            self._resources[resref_l, res_type] = entry
+            self._by_type.setdefault(res_type, []).append(entry)
 
-            # For type 0x07D2, we track all entries separately
-            if res_type == 0x07D2:
-                if resref_l not in self._mdl072_by_resref:
-                    self._mdl072_by_resref[resref_l] = []
-                self._mdl072_by_resref[resref_l].append(entry)
-                # In primary dict, use a disambiguation key
-                primary_key = (resref_l, res_type, bif_short)
-            else:
-                self._resources[primary_key] = entry
-
-            # By-type index
-            if res_type not in self._by_type:
-                self._by_type[res_type] = []
-            self._by_type[res_type].append(entry)
-
-        # For 0x07D2 entries, determine if they're MDL or TPC based on BIF source
-        # and store in _resources with appropriate ext-based keys too
-        for resref_l, entries_072 in self._mdl072_by_resref.items():
-            for e in entries_072:
-                bn = e.bif_name
-                if ('models' in bn or 'party' in bn or 'player' in bn):
-                    # This is an MDL
-                    self._resources[(resref_l, 0x07D2, 'mdl')] = e
-                else:
-                    # This is a TPC
-                    self._resources[(resref_l, 0x07D2, 'tpc')] = e
-
-        total = len(self._by_type.get(0x07D2, [])) + sum(
-            len(v) for k, v in self._by_type.items() if k != 0x07D2)
         log.info(f"KEY loaded: {len(self._by_type)} types, "
                  f"{sum(len(v) for v in self._by_type.values())} resources total")
 
     def get(self, resref: str, res_type: int) -> Optional[ResourceEntry]:
         """Get a resource entry by name and type."""
-        resref_l = resref.lower()
-
-        if res_type == RES_MDL:
-            # For MDL (0x07D2), look for model entry first
-            e = self._resources.get((resref_l, 0x07D2, 'mdl'))
-            if e:
-                return e
-            # Fall back: check all 0x07D2 entries for this resref
-            for e2 in self._mdl072_by_resref.get(resref_l, []):
-                if e2.is_model:
-                    return e2
-            return None
-
-        if res_type == RES_TPC:
-            # For TPC (0x07D2), look for texture entry
-            e = self._resources.get((resref_l, 0x07D2, 'tpc'))
-            if e:
-                return e
-            # Fall back
-            for e2 in self._mdl072_by_resref.get(resref_l, []):
-                if e2.is_texture:
-                    return e2
-            return None
-
-        return self._resources.get((resref_l, res_type))
+        return self._resources.get((resref.lower(), res_type))
 
     def list_type(self, res_type: int) -> List[ResourceEntry]:
         """List all entries of a given type."""
-        if res_type == RES_MDL:
-            # Return only MDL model entries (not TPC textures)
-            result = []
-            for entries in self._mdl072_by_resref.values():
-                for e in entries:
-                    if e.is_model:
-                        result.append(e)
-            return result
-
-        if res_type == RES_TPC:
-            # Return only TPC texture entries
-            result = []
-            for entries in self._mdl072_by_resref.values():
-                for e in entries:
-                    if e.is_texture:
-                        result.append(e)
-            return result
-
         return list(self._by_type.get(res_type, []))
 
     def list_all_types(self) -> Dict[int, int]:
@@ -451,8 +343,7 @@ class KEYBIFReader:
 
 class ERFReader:
     """
-    Reads ERF / RIM / MOD archives.
-    ERF V1.0 format – used for modules, texture packs, etc.
+    Indexes ERF-family and RIM V1.0 archives.
     """
 
     def __init__(self, erf_path: str):
@@ -461,42 +352,65 @@ class ERFReader:
         self._by_type: Dict[int, List[ResourceEntry]] = {}
 
     def load(self):
+        self._resources.clear()
+        self._by_type.clear()
         try:
-            # Read only the header (160 bytes) to get key/resource list offsets,
-            # then read only the key+resource tables (NOT the full file data).
-            # This avoids reading the entire ERF file (e.g. 382 MB for TPA),
-            # reducing scan time from ~3.5 s to <100 ms.
             with open(self.path, 'rb') as f:
-                hdr = f.read(160)
-            if len(hdr) < 32:
-                return
-            sig = hdr[:4].decode('ascii', 'replace').rstrip()
-            ver = hdr[4:8].decode('ascii', 'replace').rstrip()
-        except Exception as ex:
-            log.warning(f"ERF open error {self.path}: {ex}")
-            return
+                magic = f.read(8)
+                if magic[:4] == b'RIM ':
+                    if magic == b'RIM V1.0':
+                        self._load_rim(f)
+                    else:
+                        log.warning(f"Unsupported RIM version {magic[4:]!r}")
+                    return
 
-        if sig not in ('ERF', 'MOD', 'RIM', 'SAV'):
-            log.debug(f"Not a valid ERF/RIM: {self.path}")
-            return
+                # Index only the ERF header and tables; ResourceEntry reads payloads on demand.
+                hdr = magic + f.read(152)
+                if len(hdr) < 32:
+                    return
+                sig = hdr[:4].decode('ascii', 'replace').rstrip()
+                if sig not in ('ERF', 'MOD', 'SAV'):
+                    log.debug(f"Not a valid ERF/RIM: {self.path}")
+                    return
+                ver = hdr[4:8].decode('ascii', 'replace').rstrip()
+                if not ver.startswith('V1'):
+                    log.warning(f"Unsupported ERF version {ver!r}")
+                    return
 
-        if ver.startswith('V1'):
-            try:
                 entry_count = struct.unpack_from('<I', hdr, 16)[0]
-                keylist_off = struct.unpack_from('<I', hdr, 24)[0]
-                reslist_off = struct.unpack_from('<I', hdr, 28)[0]
-
-                with open(self.path, 'rb') as f:
-                    f.seek(keylist_off)
-                    key_data = f.read(entry_count * 24)
-                    f.seek(reslist_off)
-                    res_data = f.read(entry_count * 8)
-
+                keylist_off, reslist_off = struct.unpack_from('<II', hdr, 24)
+                f.seek(keylist_off)
+                key_data = f.read(entry_count * 24)
+                f.seek(reslist_off)
+                res_data = f.read(entry_count * 8)
                 self._load_v1_from_tables(key_data, res_data, entry_count)
-            except Exception as ex:
-                log.warning(f"ERF index-read error {self.path}: {ex}")
-        else:
-            log.warning(f"Unsupported ERF version {ver!r}")
+        except Exception as ex:
+            self._resources.clear()
+            self._by_type.clear()
+            log.warning(f"ERF/RIM index-read error {self.path}: {ex}")
+
+    def _load_rim(self, f):
+        entry_count, table_off = struct.unpack('<4xII', f.read(12))
+        file_size = f.seek(0, os.SEEK_END)
+        row = struct.Struct('<16sIIII')
+        table_end = table_off + entry_count * row.size
+        if table_off < 120 or table_end > file_size:
+            raise ValueError("RIM directory extends outside the archive")
+
+        f.seek(table_off)
+        rim_name = Path(self.path).stem.lower()
+        for _ in range(entry_count):
+            name, res_type, _, offset, size = row.unpack(f.read(row.size))
+            resref = name.split(b'\x00', 1)[0].decode('ascii').lower()
+            if not resref or (resref, res_type) in self._resources:
+                raise ValueError(f"Invalid or duplicate RIM key {(resref, res_type)!r}")
+            # Empty entries may use zero as a sentinel instead of a payload offset.
+            if offset + size > file_size or (offset < table_end and (offset or size)):
+                raise ValueError(f"RIM member {(resref, res_type)!r} has an invalid byte range")
+            self._add_entry(ResourceEntry(
+                resref=resref, res_type=res_type, source_file=self.path,
+                offset=offset, size=size, bif_name=rim_name,
+            ))
 
     def _load_v1_from_tables(self, key_data: bytes, res_data: bytes, entry_count: int):
         erf_name = Path(self.path).stem.lower()
@@ -516,11 +430,11 @@ class ERFReader:
                 source_file=self.path, offset=offset, size=size,
                 bif_name=erf_name,
             )
-            key = (resref, res_type)
-            self._resources[key] = entry
-            if res_type not in self._by_type:
-                self._by_type[res_type] = []
-            self._by_type[res_type].append(entry)
+            self._add_entry(entry)
+
+    def _add_entry(self, entry: ResourceEntry):
+        self._resources[(entry.resref, entry.res_type)] = entry
+        self._by_type.setdefault(entry.res_type, []).append(entry)
 
     def _load_v1(self, data: bytes):
         """Legacy full-data parser (kept for backward compat only)."""
@@ -663,7 +577,7 @@ class GameLibrary:
     a browseable list of all models, textures, and 2DA tables.
 
     Features:
-      - Correct MDL type ID (0x07D2) – confirmed from chitin.key analysis
+      - Raw MDL and TPC type IDs from chitin.key
       - Full 2DA library support via TwoDACache
       - Complete resource type coverage (UTC, UTI, DLG, ARE, FAC, WOK, etc.)
       - Deep-scan MDL headers for metadata (node counts, classification)
@@ -953,7 +867,7 @@ class GameLibrary:
                             resref=e.resref, game=tag, source=str(erf_file),
                             has_mdx=has_mdx)
                         add_entry(entry)
-                    for rt in [RES_TPC, RES_TPC_ERF, RES_TGA]:
+                    for rt in (RES_TPC, RES_TGA):
                         for e in er.list_type(rt):
                             t = e.resref.lower()
                             if t not in seen_tex:
@@ -1184,8 +1098,8 @@ class GameLibrary:
 
         Lookup order (highest priority first):
           0. Override/ folder loose .tpc / .tga files (KotOR engine override priority)
-          1. ERF/TexturePack archives for `game` – type 0x0BBF (TPC in ERF) or 0x07D2 or 0x0003
-          2. KEY/BIF archives for `game` – TPC (0x07D2 from items/party/player BIFs) or TGA
+          1. ERF/TexturePack archives for `game` – TPC or TGA
+          2. KEY/BIF archives for `game` – TPC or TGA
           3. Retry with trailing-digit-stripped name (e.g. "c_bantha01" -> "c_bantha")
           4. If both K1 and K2 dirs are present, also search the OTHER game's archives
              so creatures from one game can always find their textures regardless of
@@ -1232,7 +1146,7 @@ class GameLibrary:
                 return 4
             sorted_erfs = sorted(erfs, key=lambda er: _erf_quality(er.path))
             for er in sorted_erfs:
-                for rt in [RES_TPC_ERF, RES_TGA, 0x07D2]:
+                for rt in (RES_TPC, RES_TGA):
                     e = er.get(name, rt)
                     if e:
                         try:

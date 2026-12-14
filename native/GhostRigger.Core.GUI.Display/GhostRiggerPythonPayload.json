@@ -165,7 +165,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_DIALOGS_QT_DIALOGS",
             "source_path": "src/gui/dialogs/qt_dialogs.py",
             "packaged_path": "Python/src/gui/dialogs/qt_dialogs.py",
-            "sha256": "e5faa30ed3213cfd09dba7e1b43559c2c8b13e384595c812f1399ba260928f20"
+            "sha256": "9bd75603472d155a4e9b39614a8831d1805694cb0823db925d2a028d84647726"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_DIALOGS_QT_EXPORT_DIALOG",
@@ -2109,7 +2109,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_QT_MAIN_WINDOW",
             "source_path": "src/gui/windows/qt_main_window.py",
             "packaged_path": "Python/src/gui/windows/qt_main_window.py",
-            "sha256": "20fd9837ec8e2e9352d973d2251eeffbfcf4e008e45281895b868b8405e638dd"
+            "sha256": "f87bab144793c8695a429c289629ae2193c9967f2010e7d35e54a206502f911c"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_QT_SCRIPTING_BLUEPRINT_PAGE",

@@ -28,20 +28,19 @@ MDL  = 2002   .mdl  binary model geometry
 MDX  = 3008   .mdx  binary model vertex data
 TPC  = 3007   .tpc  TPC compressed texture
 TGA  = 3       .tga  TGA/TPC texture (KotOR stores TPC with .tga extension)
-TXI  = 2014   .txi  texture parameters
-UTC  = 2023   .utc  creature template
+TXI  = 2022   .txi  texture parameters
+UTC  = 2027   .utc  creature template
 ARE  = 2012   .are  area data
-IFO  = 2013   .ifo  module info
+IFO  = 2014   .ifo  module info
 DLG  = 2029   .dlg  dialog tree
 WOK  = 2016   .wok  room walkmesh (BWM)
 LYT  = 3000   .lyt  area layout
 VIS  = 3001   .vis  area visibility
 PTH  = 3003   .pth  area path graph
 TwoDA  = 2017   .2da  two-dimensional array
-GIT  = 2015   .git  area instance template
+GIT  = 2023   .git  area instance template
 NSS  = 2009   .nss  NWScript source
 NCS  = 2010   .ncs  NWScript compiled
-SSF  = 2015   .ssf  sound set file
 WAV  = 4       .wav  streamed audio
 MP3  = 25014   .mp3  streamed audio
 """
@@ -72,9 +71,9 @@ RES_MDL  = 2002
 RES_NSS  = 2009
 RES_NCS  = 2010
 RES_MDX  = 3008
-RES_TXI  = 2014
+RES_TXI  = 2022
 RES_ARE  = 2012
-RES_IFO  = 2013
+RES_IFO  = 2014
 # Blueprint (UT*) resource type IDs — canonical Aurora/KOTOR values, matching
 # chitin.key and PyKotor's ResourceType. (Earlier RES_UTC=2023/RES_UTD=2038
 # were wrong, which silently broke creature/door model resolution for imported
@@ -94,7 +93,7 @@ RES_LYT  = 3000
 RES_VIS  = 3001
 RES_PTH  = 3003
 RES_2DA  = 2017
-RES_GIT  = 2015
+RES_GIT  = 2023
 RES_MOD  = 3011  # module reference
 RES_WOK  = 2016  # WOK/BWM room walkmesh (confirmed from KEY/RIM resources)
 

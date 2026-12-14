@@ -30,7 +30,7 @@ The MDL compatibility adapters and NCS compiler patch work with PyKotor
 2.3.1. Changes include K2 header interpretation, offset handling and script
 compilation fixes. PyKotor source and adaptations of that source retain
 LGPL-3.0-or-later terms. See scripts/release/windows/SOURCE.txt for the
-component sources, replacement instructions and notices. The R2 installer
+component sources, replacement instructions and notices. The 6.1.1 installer
 also places these materials under the installation directory.
 
 Third-party game files, fonts, examples, reference rigs and trademarks are

@@ -12,8 +12,8 @@ IDR_NATIVE_SPLASH_ICON_TERMINAL RCDATA "resources/svg/terminal.svg"
 IDR_NATIVE_SPLASH_ICON_TRASH RCDATA "resources/svg/trash.svg"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 6,1,0,0
- PRODUCTVERSION 6,1,0,0
+ FILEVERSION 6,1,1,0
+ PRODUCTVERSION 6,1,1,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS VS_FF_DEBUG
@@ -30,12 +30,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "GhostStudio Contributors\0"
             VALUE "FileDescription", "GhostStudio\0"
-            VALUE "FileVersion", "6.1.0.0\0"
+            VALUE "FileVersion", "6.1.1.0\0"
             VALUE "InternalName", "GhostStudio\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 GhostStudio Contributors\0"
             VALUE "OriginalFilename", "GhostStudio.exe\0"
             VALUE "ProductName", "GhostStudio\0"
-            VALUE "ProductVersion", "6.1.0\0"
+            VALUE "ProductVersion", "6.1.1\0"
             VALUE "Comments", "KOTOR 1 & 2 modding suite\0"
         END
     END

@@ -261,7 +261,7 @@ class QtGhostRiggerMainWindow(
     QtWidgets.QMainWindow,
 ):
     APP_TITLE = "GhostStudio  //  Odyssey Engine Pipeline v6.1"
-    APP_VERSION = "6.1.0"
+    APP_VERSION = "6.1.1"
     # Source-contract anchors for tests that still inspect this shell after the
     # behavior moved into mixins:
     # worker.progress.connect(self._on_model_load_progress)

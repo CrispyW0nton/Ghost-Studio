@@ -885,7 +885,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_PACKAGING",
             "source_path": "src/core/scripting/packaging.py",
             "packaged_path": "Python/src/core/scripting/packaging.py",
-            "sha256": "c81a8da59740e08d82255ee45e3a35a5ff05d1a16f80ff63fa4564ba820cdd8d"
+            "sha256": "3b1ec8c33079550b75ab618f25c4300aa6771bdf5c3cf47dd984c7a8175be492"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_PROJECT",

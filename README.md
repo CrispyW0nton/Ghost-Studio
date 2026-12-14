@@ -119,16 +119,15 @@ Near-term priorities:
 
 ## Installation
 
-### Quick install (release zip, no Python needed)
+### Windows x64 release
 
-1. Download `GhostStudio-v<version>-win64.zip` from the
-   [latest release](https://github.com/CrispyW0nton/Ghost-Studio/releases/latest).
-2. Unzip it anywhere you can write to, for example `Documents\GhostStudio`.
-   Keep the folder together.
-3. Double-click `GhostStudio.exe`. If Windows says "Windows protected your PC",
-   click **More info → Run anyway** (the exe is not code-signed yet).
+See the [release notes](https://github.com/CrispyW0nton/Ghost-Studio/releases) and [build and license guide](scripts/release/windows). Use your own installation of KOTOR I or II.
 
-Nothing else to install: the zip brings its own Python 3.13 and packages in
+1. Check the status of the download on its host. Leave quarantined or blocked files alone and keep security protections enabled. Compare the downloaded archive with its published SHA-256.
+2. Extract the ZIP. For the 6.1.1 installer, back up your projects and uninstall the older installer version. Choose a new folder outside your game, saves and Override. The installer is unsigned.
+3. Launch Ghost Studio and point Settings to the game folder containing `chitin.key`. Keep a separate working copy of your mod.
+
+The Windows package includes Python 3.13 and dependencies in
 its `python` folder. If Windows reports a missing `VCRUNTIME140.dll`, install
 the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 

@@ -21,6 +21,8 @@ import struct
 import logging
 import ctypes
 import json
+import re
+from hashlib import sha256
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from src.core.templates._native import native_templates
@@ -95,8 +97,17 @@ class TwoDA:
     # ── Constructors ─────────────────────────────────────────────────────────
 
     @classmethod
-    def from_bytes(cls, data: bytes, name: str = '') -> 'TwoDA':
-        """Auto-detect binary or ASCII format and parse."""
+    def from_bytes(
+        cls, data: bytes, name: str = '', *, recover_short_pool_sha256: Optional[str] = None,
+    ) -> 'TwoDA':
+        """Auto-detect binary or ASCII format and parse.
+
+        Pass a SHA-256 from a trusted record to opt into native Python recovery
+        of a short nonzero V2.b pool. The digest covers the entire input.
+        Recovery bypasses optional backends and raises ValueError on refusal.
+        """
+        if recover_short_pool_sha256 is not None:
+            return cls._parse_binary(data, name, recover_short_pool_sha256=recover_short_pool_sha256)
         if not data:
             raise ValueError("Empty data")
         pykotor_table = cls._parse_with_pykotor(data, name)
@@ -161,80 +172,121 @@ class TwoDA:
     # ── Binary V2.b parser ────────────────────────────────────────────────────
 
     @classmethod
-    def _parse_binary(cls, data: bytes, name: str) -> 'TwoDA':
+    def _parse_binary(
+        cls, data: bytes, name: str, *, recover_short_pool_sha256: Optional[str] = None,
+    ) -> 'TwoDA':
         """
         KotOR binary 2DA format (V2.b) – confirmed layout from game files:
 
           Offset  0-8:  "2DA V2.b\\n"              (9 bytes, header)
           Offset  9:    Column-name block           (tab-separated ASCII, \\0-terminated)
           After cols:   uint32 row count            (4 bytes, little-endian)
-          After count:  Row-label block             (tab-separated ASCII, \\0-terminated)
-          After labels: uint16 cell-offset table    (row_count × col_count entries)
-          After table:  String data block           (null-terminated strings, offset=0 means empty)
+          After count:  One tab-terminated label per row, no extra terminator
+          After labels: uint16 cell-offset table (row_count × col_count entries)
+          After table:  uint16 byte count, then a null-terminated string pool
+                        (offset zero addresses the first string)
         """
         tda = cls(name)
+        recovery = recover_short_pool_sha256 is not None
+
+        def refuse(reason: str) -> 'TwoDA':
+            if recovery:
+                raise ValueError(f"Binary 2DA short-pool recovery refused: {reason}")
+            return tda
+
+        if recovery:
+            if not isinstance(recover_short_pool_sha256, str) or not re.fullmatch(
+                r"[0-9a-fA-F]{64}", recover_short_pool_sha256
+            ):
+                return refuse("expected SHA-256 must contain 64 hexadecimal digits")
+            if sha256(data).hexdigest() != recover_short_pool_sha256.lower():
+                return refuse("input SHA-256 does not match expected SHA-256")
+            if not data.startswith(b'2DA V2.b\n'):
+                return refuse("expected a binary V2.b header")
 
         if len(data) < 14:
-            return tda
+            return refuse("truncated binary header")
 
         pos = 9  # after "2DA V2.b\n"
 
         # ── 1. Column-name block (tab-separated, single \0-terminated) ─────
         col_block_end = data.find(b'\x00', pos)
         if col_block_end < 0:
-            return tda
+            return refuse("missing column block terminator")
         col_block = data[pos:col_block_end].decode('latin-1', errors='replace')
         tda.columns = [c for c in col_block.split('\t') if c]
         pos = col_block_end + 1
 
         n_cols = len(tda.columns)
         if n_cols == 0:
-            return tda
+            return refuse("column block contains no columns")
 
         # ── 2. uint32 row count ──────────────────────────────────────────────
         if pos + 4 > len(data):
-            return tda
+            return refuse("truncated row count")
         n_rows = struct.unpack_from('<I', data, pos)[0]
         pos += 4
 
-        # ── 3. Row-label block (tab-separated ASCII, \0-terminated) ─────────
-        row_block_end = data.find(b'\x00', pos)
-        if row_block_end < 0:
-            return tda
-        row_block = data[pos:row_block_end].decode('latin-1', errors='replace')
-        tda._labels = [label for label in row_block.split('\t') if label][:n_rows]
-        # Preserve labels because some game 2DAs use them as durable row ids.
-        pos = row_block_end + 1
-
-        # ── 4. uint16 cell-offset table (n_rows × n_cols entries) ───────────
+        # The first NUL can be part of a cell offset. Reserve space for
+        # every offset and the pool size before reading the counted labels.
+        # A partial offset table has no reliable string pool base.
         n_cells = n_rows * n_cols
         cell_table_size = n_cells * 2
-        if pos + cell_table_size > len(data):
-            # Recover partial data
-            available_cells = (len(data) - pos) // 2
-            n_rows = (min(n_rows,
-                          available_cells // n_cols if n_cols else 0))
-            n_cells = n_rows * n_cols
-            cell_table_size = n_cells * 2
+        label_limit = len(data) - cell_table_size - 2
+        if pos + n_rows > label_limit:
+            return refuse("truncated row labels, cell offsets or pool size word")
+        labels = []
+        for row_index in range(n_rows):
+            end = data.find(b'\t', pos, label_limit)
+            if end < 0 or data.find(b'\x00', pos, end) >= 0:
+                return refuse(f"missing or invalid tab-terminated label at physical row {row_index}")
+            labels.append(data[pos:end].decode('latin-1'))
+            pos = end + 1
+
+        pool_size = struct.unpack_from('<H', data, pos + cell_table_size)[0]
+        pool_start = pos + cell_table_size + 2
+        pool_end = pool_start + pool_size if pool_size else len(data)
+        physical_size = len(data) - pool_start
+        if pool_end > len(data):
+            return refuse(f"declared pool {pool_size} exceeds available {physical_size} bytes")
+        if recovery:
+            if pool_size == 0 or pool_size == physical_size:
+                return refuse(f"expected a short nonzero pool (declared {pool_size}, available {physical_size})")
+            if not n_cells:
+                return refuse("no cell offsets reference the pool")
+            if physical_size > 0xFFFF:
+                return refuse(f"available pool {physical_size} exceeds 65535-byte recovery limit")
 
         cell_offsets = struct.unpack_from(f'<{n_cells}H', data, pos)
-        pos += cell_table_size
+        if cell_offsets:
+            # A terminator at or after the largest offset also bounds every earlier cell.
+            largest_offset = max(cell_offsets)
+            last_end = data.find(b'\x00', pool_start + largest_offset, pool_end)
+            if recovery:
+                if last_end >= 0:
+                    return refuse("all referenced strings fit in the counted pool")
+                if largest_offset >= physical_size:
+                    return refuse(f"cell offset {largest_offset} is outside the {physical_size}-byte pool")
+                last_end = data.find(b'\x00', pool_start + largest_offset)
+                if last_end < 0:
+                    return refuse(f"cell at pool offset {largest_offset} has no NUL terminator")
+                if last_end != len(data) - 1:
+                    return refuse("bytes follow the last referenced string")
+                pool_end = len(data)
+                log.info("Recovered verified binary 2DA pool: declared %d bytes, read %d bytes", pool_size, physical_size)
+            # Steam K2 skips the size word. For zero-size recovery, require the
+            # last referenced string to account for the end of the resource.
+            elif last_end < 0 or (pool_size == 0 and last_end != pool_end - 1):
+                return tda
 
-        # ── 5. String data block ─────────────────────────────────────────────
-        str_data = data[pos:]
+        tda._labels = labels
+        str_data = data[pool_start:pool_end]
 
         def get_str(offset: int) -> str:
-            if offset >= len(str_data):
-                return ''
-            end = str_data.find(b'\x00', offset)
-            if end < 0:
-                end = len(str_data)
-            raw_s = str_data[offset:end]
-            return raw_s.decode('latin-1', errors='replace')
+            end = str_data.index(b'\x00', offset)
+            return str_data[offset:end].decode('latin-1')
 
         tda._rows = []
-        while len(tda._labels) < n_rows:
-            tda._labels.append(str(len(tda._labels)))
         for r in range(n_rows):
             row = []
             for c in range(n_cols):

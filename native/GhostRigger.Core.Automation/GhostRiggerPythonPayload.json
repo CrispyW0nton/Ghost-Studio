@@ -87,7 +87,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_ADAPTERS",
             "source_path": "src/kotormcp/adapters.py",
             "packaged_path": "Python/src/kotormcp/adapters.py",
-            "sha256": "9e3d30a80e3c1d88ae20be7e699e8edb0ba854361e96ce624b21b97b5edca365"
+            "sha256": "7c0e0f677fe0e93dbb0566a42c0686c61cc156b939a0eb9913fd3f5f4d6021f2"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_ADAPTERS_DECOMPILE",
@@ -195,7 +195,7 @@
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_GAMEDATA",
             "source_path": "src/kotormcp/tools/gamedata.py",
             "packaged_path": "Python/src/kotormcp/tools/gamedata.py",
-            "sha256": "2f63df364d568e3a2bb086febfd2e9e1e1f4134337514cdec08fc96d788650be"
+            "sha256": "7a2e8f74da61744197a94f25e60f468329eef8edbcd8fa7ccb2a1a74511fa8c9"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_KOTORMCP_TOOLS_GFFDATA",

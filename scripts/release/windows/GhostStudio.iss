@@ -1,12 +1,12 @@
 ﻿#ifndef Stage
   #error Pass /DStage=... with the prepared release directory
 #endif
-#define Ver "6.1.0"
+#define Ver "6.1.1"
 [Setup]
 AppId={{16B1D332-4738-4B99-95B7-7FEB46E434AB}
 AppName=Ghost Studio
 AppVersion={#Ver}
-AppVerName=Ghost Studio {#Ver} (package 2)
+AppVerName=Ghost Studio {#Ver}
 AppPublisher=GhostStudio Contributors
 AppPublisherURL=https://github.com/CrispyW0nton/Ghost-Studio
 AppSupportURL=https://github.com/CrispyW0nton/Ghost-Studio/issues
@@ -31,7 +31,7 @@ WizardImageFile=studio.png
 WizardSmallImageFile=small.png
 WizardImageBackColor=$201F1F
 OutputDir=..\ship
-OutputBaseFilename=GhostStudio-6.1.0-r2-Setup-x64
+OutputBaseFilename=GhostStudio-6.1.1-Setup-x64
 Compression=lzma2/fast
 SolidCompression=yes
 LZMANumBlockThreads=4
@@ -90,7 +90,7 @@ begin
   Build.SetBounds(0, Tag.Top + ScaleY(22), Column, ScaleY(23));
   Build.Font.Name := 'Consolas';
   Build.Font.Size := 9;
-  Build.Caption := '6.1.0 R2 / WIN x64';
+  Build.Caption := '6.1.1 / WIN x64';
   Heading.Font.Color := $97DC3D;
 end;
 

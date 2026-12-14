@@ -589,6 +589,12 @@ def _primitive_mesh_to_node(md: Any, mesh: PrimitiveMesh, parent: Any, *, fullbr
     node.render = bool(metadata.get("render", True))
     node.selfillum = tuple(float(v) for v in tuple(metadata.get("selfillum") or (0.0, 0.0, 0.0))[:3])
     node.transparency_hint = int(metadata.get("transparency_hint") or 0)
+    # Static authored room mesh values are controller-backed on disk.
+    # Keep transform controllers absent: only write the authored material values.
+    if node.alpha != 1.0:
+        node.controllers.append({"type": 132, "times": [0.0], "values": [[node.alpha]], "columns": 1})
+    if any(node.selfillum):
+        node.controllers.append({"type": 100, "times": [0.0], "values": [list(node.selfillum)], "columns": 3})
     node.beaming = bool(metadata.get("beaming", False))
     node.background_geometry = bool(metadata.get("background_geometry", False))
     node.rotate_texture = bool(metadata.get("rotate_texture", False))

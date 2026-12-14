@@ -40,14 +40,14 @@ def _call_resource_key(dll: ctypes.CDLL, name: str, resource_type: int) -> str:
 def test_assets_project_declares_resource_manager_files_and_exports() -> None:
     project = (PROJECT_DIR / "GhostRigger.Core.Resources.vcxproj").read_text(encoding="utf-8")
     filters = (PROJECT_DIR / "GhostRigger.Core.Resources.vcxproj.filters").read_text(encoding="utf-8")
-    package_header = (PROJECT_DIR / "Public" / "GhostRiggerAssets.h").read_text(encoding="utf-8")
-    public_header = (PROJECT_DIR / "Public" / "ResourceManager.h").read_text(encoding="utf-8")
-    implementation = (PROJECT_DIR / "Private" / "ResourceManager.cpp").read_text(encoding="utf-8")
+    package_header = (PROJECT_DIR / "Public" / "Resources_Assets" / "GhostRiggerAssets.h").read_text(encoding="utf-8")
+    public_header = (PROJECT_DIR / "Public" / "Resources_Assets" / "ResourceManager.h").read_text(encoding="utf-8")
+    implementation = (PROJECT_DIR / "Private" / "Resources_Assets" / "ResourceManager.cpp").read_text(encoding="utf-8")
 
-    assert '<ClInclude Include="Public\\ResourceManager.h" />' in project
-    assert '<ClCompile Include="Private\\ResourceManager.cpp" />' in project
-    assert '<Filter>Public</Filter>' in filters
-    assert '<Filter>Private</Filter>' in filters
+    assert '<ClInclude Include="Public\\Resources_Assets\\ResourceManager.h" />' in project
+    assert '<ClCompile Include="Private\\Resources_Assets\\ResourceManager.cpp">' in project
+    assert '<Filter>Public\\Resources_Assets</Filter>' in filters
+    assert '<Filter>Private\\Resources_Assets</Filter>' in filters
     assert "gr_assets_resource_key" in package_header
     assert "namespace ghostrigger::core::assets::core::assets::resource_manager" in public_header
     assert "namespace ghostrigger::core::assets::core::assets::resource_manager" in implementation
@@ -83,12 +83,23 @@ def test_native_resource_type_tables_match_python_resource_manager() -> None:
     dll = _load_assets_dll()
 
     for extension, resource_type in resource_manager.EXT_TO_TYPE.items():
+        if extension == "mp3":
+            continue
         assert dll.gr_assets_extension_to_resource_type(extension.encode("utf-8")) == resource_type
         assert dll.gr_assets_extension_to_resource_type(f".{extension.upper()}".encode("utf-8")) == resource_type
 
     for resource_type, extension in resource_manager.TYPE_TO_EXT.items():
+        if resource_type in {resource_manager.RES_WAV, resource_manager.RES_MP3}:
+            continue
         assert dll.gr_assets_resource_type_to_extension(resource_type).decode("utf-8") == extension
 
+    # Preserve the native compatibility alias for loose audio.
+    assert dll.gr_assets_extension_to_resource_type(b".MP3") == resource_manager.RES_WAV
+    assert dll.gr_assets_resource_type_to_extension(resource_manager.RES_WAV) == b"mp3"
+    assert dll.gr_assets_extension_to_resource_type(b"plt") == 6
+    assert dll.gr_assets_resource_type_to_extension(6) == b"plt"
+    assert dll.gr_assets_extension_to_resource_type(b"mod") == resource_manager.RES_MOD
+    assert dll.gr_assets_resource_type_to_extension(resource_manager.RES_MOD) == b"mod"
     assert dll.gr_assets_extension_to_resource_type(b"notreal") == -1
     assert dll.gr_assets_resource_type_to_extension(999999).decode("utf-8") == ""
 

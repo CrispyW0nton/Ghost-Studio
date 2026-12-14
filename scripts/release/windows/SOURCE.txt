@@ -1,11 +1,14 @@
-Ghost Studio 6.1.0  |  Windows x64  |  Source and replacement guide
+Ghost Studio 6.1.1  |  Windows x64  |  Source and replacement guide
 
-Applies to the first installer and the revised offline package (R2).
-The editor source is pinned to fb593ee20068c29d0a30a7ed3c7abdf8c1ef9685.
+Editor and installer source for version 6.1.1
+https://github.com/CrispyW0nton/Ghost-Studio/tree/v6.1.1
+https://github.com/CrispyW0nton/Ghost-Studio/archive/refs/tags/v6.1.1.zip
+Build steps, installer script and notices
+https://github.com/CrispyW0nton/Ghost-Studio/tree/v6.1.1/scripts/release/windows
+
+Original 6.1.0 editor and build instructions
 https://github.com/CrispyW0nton/Ghost-Studio/tree/fb593ee20068c29d0a30a7ed3c7abdf8c1ef9685
-https://github.com/CrispyW0nton/Ghost-Studio/archive/fb593ee20068c29d0a30a7ed3c7abdf8c1ef9685.zip
-Packaging, original installer script, build steps and notices
-https://github.com/CrispyW0nton/Ghost-Studio/tree/main/scripts/release/windows
+https://github.com/CrispyW0nton/Ghost-Studio/tree/2973b1d8e03bdb6fe352964148cb46750df46f9d/scripts/release/windows
 
 Ghost Studio code is MIT except as noted in NOTICE and in individual files.
 The application license does not replace or restrict rights granted by other
@@ -17,8 +20,8 @@ from this package. Copyright and attribution remain with the respective authors.
 
 Qt and Python bindings
 Qt 6.11.1, Qt for Python (PySide6) and Shiboken6 6.11.1 are by The Qt Company
-and contributors. R2 uses the shared library editions under LGPLv3. See
-Licenses/LGPL-3.0.txt, GPL-3.0.txt and Qt-notices.txt. The original package
+and contributors. Version 6.1.1 uses the shared library editions under LGPLv3. See
+Licenses/LGPL-3.0.txt, GPL-3.0.txt and Qt-notices.txt. The original 6.1.0 package
 also shipped extra Qt components, including Charts and Graphs, offered under
 GPLv3 in the open source edition. Their sources are in the full Qt archive.
 Qt sources including the build system

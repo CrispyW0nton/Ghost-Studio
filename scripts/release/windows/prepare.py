@@ -1,4 +1,4 @@
-"""Assemble a clean offline Windows distribution from a staged 6.1.0 build.
+"""Assemble a clean offline Windows distribution from a staged 6.1.1 build.
 
 Run with Python 3.13 on Windows. Never edit the input tree or a user's installation.
 """

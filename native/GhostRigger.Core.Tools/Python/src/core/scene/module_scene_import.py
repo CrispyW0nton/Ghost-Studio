@@ -153,7 +153,7 @@ def _resource_bytes(resource_manager: Any, resref: str, game: str) -> bytes | No
     try:
         from src.core.assets.resource_manager import RES_LYT
     except Exception:
-        RES_LYT = 3005
+        RES_LYT = 3000
     getter = getattr(resource_manager, "get", None)
     if not callable(getter):
         return None
