@@ -1,0 +1,54 @@
+﻿GHOST STUDIO    /    KOTOR I + II
+6.1.0   •   Windows x64   •   Build fb593ee2   •   13 December 2026
+
+INSTALL
+Extract the download to a new folder. Run GhostStudio-6.1.0-Setup-x64.exe.
+Install outside your game, Override folder, saves and working projects.
+The default installation is per user in %LOCALAPPDATA%\Programs\Ghost Studio.
+The desktop shortcut is optional. Setup is unsigned. Verify the SHA-256
+before running. Do not disable Windows security protections.
+If a Visual C++ runtime DLL is missing, install Microsoft's x64 runtime
+from https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+FIRST PROJECT
+1. Open Settings and point the game paths to the folders with chitin.key.
+   You only need the game you plan to work with. No game data is supplied.
+2. Open the library and search by a resource name. Load a model, orbit the
+   viewport and inspect the mesh, textures and animations.
+3. In Resources, save a copy outside your game. Keep a separate project
+   folder. For very large 2DA tables use the V2.0 text option when suitable.
+4. Use Module Studio for an existing area or Map Studio for a map project.
+   Review room links and walkmeshes, run checks and test a disposable copy.
+5. Open Sequences to inspect a conversation. Choose Preview cues for sound,
+   music, lighting and effects. Save cues separately as JSON. They preview
+   timing only. Dialogue scripts do not run in the preview.
+6. Use Build package to inspect changes.ini before sharing a mod. Review
+   custom column references and script constants. Test against a backup.
+   HoloPatcher is separate from the studio installer.
+
+UPDATES AND REMOVAL
+Keep older portable builds apart. Back up projects, exports and saves before
+testing any mod. Close Ghost Studio before reinstalling or removing it.
+Use Windows Settings > Apps > Installed apps > Ghost Studio > Uninstall.
+Keep your work outside the application folder. Uninstalling the editor
+does not roll back a mod you installed into a game.
+
+OPTIONAL TOOLS
+Python 3.13 is included. No AI account or service is needed for editing.
+For optional KotorMCP, use the installed python\python.exe with the absolute
+path to mcp\scripts\mcp\start_kotormcp_stdio.py as its argument. Configure
+K1_PATH or K2_PATH to a test installation and review write permissions.
+External games, third-party kits, proprietary reference rigs, optional fonts
+and Autodesk SDKs are not supplied. Export and retarget support varies by rig.
+Check every release in-game before distributing it.
+
+CREDITS
+Shaolin (CrispyWonton), LordVaderCW and the GhostStudio contributors.
+Thanks to the KotOR modding community and the PyKotor team.
+Project and issue tracker: https://github.com/CrispyW0nton/Ghost-Studio
+Ghost Studio is MIT licensed. See LICENSE, NOTICE and individual dependency
+licenses in the installed folder. Includes Python, PySide6, PyKotor and
+other open-source packages. Setup built with Inno Setup by Jordan Russell
+and Martijn Laan. AI assisted development and release copy.
+Unofficial fan tool. No affiliation with Lucasfilm, Disney, LucasArts,
+BioWare, Obsidian Entertainment or Aspyr.

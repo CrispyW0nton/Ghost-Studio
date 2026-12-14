@@ -1,5 +1,18 @@
 # Changes
 
+## 2026-12-13 - Supply Windows source, notices and a filtered distribution
+
+- Owner: LordVaderCW
+- Intersects: fb593ee2 (Windows packaging).
+- Preserve the original 6.1.0 installer recipe and branding. Add the Python
+  inventory, source locations, library replacement guide and license texts.
+  Limit the revised package to reviewed Qt modules and runtime binaries.
+  Stage the unrestricted build separately and verify the filtered manifest.
+- Verified five packaging tests, 103 packages, 370 binary hashes, a complete
+  11,960-file manifest, runtime imports, 185 MCP tools and a Scene search
+  across 18,788 assets. Inno Setup compiled the revised installer locally.
+  These checks do not replace host review or update earlier downloads.
+
 ## 2026-12-13 - Bound the Windows accessibility scan of the Scene library
 
 - Owner: LordVaderCW

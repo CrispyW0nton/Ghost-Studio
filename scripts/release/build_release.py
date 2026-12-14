@@ -1,7 +1,7 @@
 """Build Ghost Studio (Release x64) and package the Windows release zip.
 
 Usage:
-    python scripts/release/build_release.py --version 5.2.0 [--skip-build] [--msbuild PATH]
+    python scripts/release/build_release.py --version 6.1.0 [--skip-build] [--msbuild PATH]
 
 Output: build/release/GhostStudio-v<version>-win64.zip plus a .sha256 file.
 
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -96,7 +97,7 @@ def stage(version: str) -> Path:
     exe = OUT / "GhostStudio.exe"
     if not exe.is_file():
         sys.exit(f"missing {exe}; build first")
-    stage_dir = DIST / f"GhostStudio-v{version}-win64"
+    stage_dir = DIST / f"GhostStudio-v{version}-win64-staging"
     if stage_dir.exists():
         shutil.rmtree(stage_dir)
     stage_dir.mkdir(parents=True)
@@ -142,32 +143,9 @@ def runtime_requirements() -> Path:
 
 
 def lock_constraints() -> Path:
-    """Pin every package to its uv.lock version, so the zip ships the versions
-    the project is tested with (mcp 2.x, for example, removed the low-level
-    Server.list_tools decorator KotorMCP uses). A package the lock resolves
-    per Python version is pinned to the entry whose markers match this
-    interpreter, which is the one copied into the zip."""
-    import tomllib
-    try:
-        from packaging.markers import Marker
-    except ImportError:
-        from pip._vendor.packaging.markers import Marker
-    # requirements.txt's own exact pins win (pykotor==2.3.1 is pinned on purpose).
-    exact = {line.split("==", 1)[0].strip().replace("_", "-").lower()
-             for line in (REPO / "requirements.txt").read_text(encoding="utf-8").splitlines()
-             if "==" in line.split("#", 1)[0]}
-    lock = tomllib.loads((REPO / "uv.lock").read_text(encoding="utf-8"))
-    pins = set()
-    for pkg in lock.get("package", []):
-        if not (pkg.get("version") and pkg.get("source", {}).get("registry")):
-            continue
-        if pkg["name"].replace("_", "-").lower() in exact:
-            continue
-        markers = pkg.get("resolution-markers")
-        if markers and not any(Marker(m).evaluate() for m in markers):
-            continue
-        pins.add(f"{pkg['name']}=={pkg['version']}")
-    pins = sorted(pins)
+    """Use the reviewed Windows runtime versions, including transitive packages."""
+    lock = json.loads((KIT / "windows" / "sources.json").read_text("utf8"))
+    pins = sorted(f"{name}=={data[0]}" for name, data in lock.items())
     constraints = DIST / "runtime-constraints.txt"
     constraints.write_text("\n".join(pins) + "\n", encoding="utf-8")
     return constraints
@@ -196,10 +174,6 @@ def bundle_python(stage_dir: Path) -> None:
     if subprocess.run(cmd).returncode:
         sys.exit("pip install into the bundled runtime failed")
     shutil.rmtree(site / "bin", ignore_errors=True)  # console scripts point at the build Python
-    # Precompile once; the host runs with write_bytecode off, and unchecked-hash
-    # pycs stay valid after the zip rounds file times to 2 seconds.
-    subprocess.run([sys.executable, "-m", "compileall", "-q", "-f", "-j", "0",
-                    "--invalidation-mode", "unchecked-hash", str(dest / "Lib")])
     # GhostStudio.exe links python313.dll from its own folder; keep that copy
     # byte-identical to the runtime's so only one build of it ever loads.
     for name in ("python313.dll", "python3.dll"):
@@ -250,13 +224,26 @@ def pack(stage_dir: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--version", required=True, help="release version, e.g. 5.2.0")
+    parser.add_argument("--version", required=True, help="release version, e.g. 6.1.0")
     parser.add_argument("--skip-build", action="store_true", help="package the existing Release build")
     parser.add_argument("--msbuild", help="path to MSBuild.exe")
     args = parser.parse_args()
+    if args.version != "6.1.0":
+        parser.error("Review the version-specific Windows notices and source lock before changing versions")
     if not args.skip_build:
         build(find_msbuild(args.msbuild))
-    pack(stage(args.version))
+    if __package__:
+        from .windows.prepare import prepare, verify
+    else:
+        from windows.prepare import prepare, verify
+    prepared = DIST / f"GhostStudio-v{args.version}-win64"
+    if prepared.exists():
+        sys.exit(f"Move the previous output first: {prepared}")
+    prepare(stage(args.version), prepared)
+    subprocess.run([str(prepared / "python/python.exe"), "-I", "-B", "-c", SMOKE_IMPORTS],
+                   cwd=prepared, check=True)
+    verify(prepared)
+    pack(prepared)
 
 
 if __name__ == "__main__":
