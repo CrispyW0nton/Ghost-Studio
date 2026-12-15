@@ -25,6 +25,16 @@ TOPICS = (
         "Open Settings",
     ),
     Topic(
+        "Play a BIK movie or convert an MP4 cutscene",
+        "In Movies, double-click a KOTOR I or II cutscene or open a local .bik or .mp4.\n"
+        "To export an MP4, install RAD Video Tools separately. Use Locate to choose radvideo64.exe. "
+        "Pick a size and export to a new .bik file outside the game. Play the saved copy to check sound and timing.\n"
+        "For a replacement, use the original movie filename under Movies in your mod. "
+        "A new name needs a matching in-game script call. Test with a backup.",
+        "movies",
+        "Open Movies",
+    ),
+    Topic(
         "Find anything quickly",
         "Press Ctrl+K and type a few letters. Quick Jump finds commands, workspaces and every model in both games.",
         "",

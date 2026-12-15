@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Resources",
-    "file_count": 25,
+    "file_count": 26,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -82,6 +82,12 @@
             "source_path": "src/core/resources/__init__.py",
             "packaged_path": "Python/src/core/resources/__init__.py",
             "sha256": "969e411f4b8c419f9faacbc072f615607ade2df12569f7c388e7db36cbd9c13f"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_RESOURCES_DLG_MERGE",
+            "source_path": "src/core/resources/dlg_merge.py",
+            "packaged_path": "Python/src/core/resources/dlg_merge.py",
+            "sha256": "7114491bb720ca7ce4d110fa48e79ae67eaee45130f8c8d08aa08e97ecac16d2"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_RESOURCES_GAME_RESOURCE_PROVIDER",

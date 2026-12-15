@@ -170,7 +170,8 @@ def test_python_payload_manifest_covers_every_python_source_and_dll_project() ->
     # and one GUI Display payload; the editor plugin runs inside Unreal.
     # Dec 11: main already held 1534; the Map Studio agent layer, UV, graphics and 3D cutscene pages add 11.
     # Two Automation MCP tool modules: the MDL/MDX layout check and the patcher package.
-    assert len(payload_files) == 1547
+    # 6.1.1 shipped 1554 entries. Add two missing dialogue modules plus the Movies exporter and page.
+    assert len(payload_files) == 1558
     assert set(source_files).issubset(set(payload_files))
     assert payload_projects == dll_projects
 
@@ -190,11 +191,13 @@ def test_bridge_payload_is_reduced_into_real_owner_packages() -> None:
     assert "Python/src/adapters/qt_ipc/__init__.py" in qt_packaged
     assert "Python/src/adapters/qt_ipc/threading.py" in qt_packaged
     assert unreal_packaged == {
+        "Python/src/adapters/kotor_retail_pipeline.py",
         "Python/src/unreal/__init__.py",
         "Python/src/unreal/animation_retargeting.py",
         "Python/src/unreal/quinn.py",
     }
-    assert not (unreal_project / "Python" / "src" / "adapters").exists()
+    adapters = unreal_project / "Python" / "src" / "adapters"
+    assert {p.name for p in adapters.rglob("*.py")} == {"kotor_retail_pipeline.py"}
 
 
 def test_content_browser_panels_are_owned_by_gui_boundary_panels_only() -> None:

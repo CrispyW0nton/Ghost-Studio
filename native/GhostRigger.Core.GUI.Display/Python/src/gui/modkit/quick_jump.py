@@ -30,6 +30,7 @@ def collect_entries(window) -> list[Entry]:
     from src.gui.modkit.workspace_shell import WORKSPACES
 
     entries = [Entry(w.label, "Workspace", lambda k=w.key: window.open_workspace(k)) for w in WORKSPACES]
+    entries.append(Entry("Play BIK or convert MP4 to Bink", "Movies", lambda: window.open_workspace("movies")))
     for top in window.menuBar().actions():
         if top.menu() is not None:
             entries.extend(_menu_entries(top.menu()))

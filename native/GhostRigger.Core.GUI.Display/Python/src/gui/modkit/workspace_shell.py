@@ -25,6 +25,7 @@ WORKSPACES = (
     Workspace("scene", "Scene", "Models, lights, cameras and materials in the 3D view"),
     Workspace("uv", "UVs", "Unwrap, edit, check and pack model UVs", "uv_page:UvPage"),
     Workspace("sequences", "Sequences", "Dialogue and cutscenes on a timeline", "sequences_page:SequencesPage"),
+    Workspace("movies", "Movies", "Play BIK movies and convert MP4 cutscenes to Bink 1", "movies_page:MoviesPage"),
     Workspace("quests", "Quests", "Quest graph, simulator and journal", "quests_page:QuestsPage"),
     Workspace("rules", "Rules", "Powers, feats, items, shops, galaxy map and sound", "rules_page:RulesPage"),
     Workspace("resources", "Resources", "Find, preview and edit any game resource", "resources_page:ResourcesPage"),
@@ -199,6 +200,12 @@ class WorkspaceShellMixin:
             self.resizeDocks([self.content_browser_dock], [320], QtCore.Qt.Orientation.Vertical)
 
     # -- behaviour ---------------------------------------------------------------
+
+    def _open_movie_file(self, path) -> None:
+        self.open_workspace("movies")
+        page = self._workspace_pages.get("movies")
+        if hasattr(page, "load"):
+            page.load(path)
 
     def open_workspace(self, key: str) -> None:
         for index, workspace in enumerate(WORKSPACES):

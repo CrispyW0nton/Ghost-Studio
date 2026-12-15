@@ -1,5 +1,19 @@
 # Changes
 
+## 2026-12-14 - Play and export Bink 1 cutscenes
+
+- Owner: LordVaderCW
+- Intersects: 8f95e9e3 (6.1.1, Qt workspace and native payloads).
+- Add Movies with KOTOR I and II libraries, drag and drop, startup file
+  handling, Qt playback, seeking and volume. Export MP4 through a separate
+  RAD Video Tools encoder, verify legacy BIKi output and protect originals.
+- Include the missing dialogue manifest and merge modules in the native
+  packages and align the native inventory and Unreal export file list.
+- Verified Debug and Release x64 builds and 77 focused tests. Opened
+  a BIK directly in Visual Studio's Debug session and paused playback.
+  Tested both libraries, seeking and export with audio in the Release
+  payload. In-game playback of converted files remains unverified.
+
 ## 2026-12-14 - Ghost Studio 6.1.1 for Windows
 
 - Owner: LordVaderCW
