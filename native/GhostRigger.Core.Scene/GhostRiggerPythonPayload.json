@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Scene",
-    "file_count": 143,
+    "file_count": 144,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -358,6 +358,12 @@
             "source_path": "src/core/modules/imported_mesh_partition.py",
             "packaged_path": "Python/src/core/modules/imported_mesh_partition.py",
             "sha256": "caaab9da29f35497e501cfcb84a749d6cb288c55a101cc2a3d792db15c07ad15"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_KOTOR_DIALOGUE_MANIFEST",
+            "source_path": "src/core/modules/kotor_dialogue_manifest.py",
+            "packaged_path": "Python/src/core/modules/kotor_dialogue_manifest.py",
+            "sha256": "2bc2ddc5e44d0e851ce30dbd41aa1b82c212fa7acb3d3616e63fa468c8a28543"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_MODULES_MAP_AGENT",

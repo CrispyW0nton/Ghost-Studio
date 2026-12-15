@@ -424,12 +424,18 @@ class QtGhostRiggerMainWindow(
         self._post_show_startup_tasks_started = True
         QtCore.QTimer.singleShot(0, self._refresh_startup_layout_after_show)
         QtCore.QTimer.singleShot(0, self._configure_theme_watcher)
-        QtCore.QTimer.singleShot(0, self._open_startup_inputs)
+        path = self.startup_input.get("model") or self.startup_input.get("mdl")
+        movie = path and Path(path).suffix.lower() in (".bik", ".mp4") and not self.startup_input.get("unreal_snapshot")
+        if movie:
+            QtCore.QTimer.singleShot(0, lambda: self._open_movie_file(path))
+        else:
+            QtCore.QTimer.singleShot(0, self._open_startup_inputs)
         QtCore.QTimer.singleShot(75, self._apply_deferred_preloaded_library)
         QtCore.QTimer.singleShot(250, self._start_ipc_server)
         QtCore.QTimer.singleShot(1200, self._enable_theme_progress_toasts)
         QtCore.QTimer.singleShot(300, self._finish_pending_prelaunch_after_first_paint)
-        QtCore.QTimer.singleShot(650, self._maybe_show_getting_started_on_first_launch)
+        if not movie:
+            QtCore.QTimer.singleShot(650, self._maybe_show_getting_started_on_first_launch)
         if not self._preloaded_library.get("detection_attempted"):
             QtCore.QTimer.singleShot(350, self._auto_detect_dirs_on_startup)
 

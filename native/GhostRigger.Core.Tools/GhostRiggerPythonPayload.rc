@@ -83,6 +83,7 @@ PYTHON_PAYLOAD_CORE_LIGHTING_SHADER_COMPLEXITY RCDATA "Python/src/core/lighting/
 PYTHON_PAYLOAD_CORE_LIGHTING_UV_ATLAS_GENERATOR RCDATA "Python/src/core/lighting/uv_atlas_generator.py"
 PYTHON_PAYLOAD_CORE_LIGHTING_UV_CHANNEL_INFO RCDATA "Python/src/core/lighting/uv_channel_info.py"
 PYTHON_PAYLOAD_CORE_MODKIT_INIT RCDATA "Python/src/core/modkit/__init__.py"
+PYTHON_PAYLOAD_CORE_MODKIT_BINK_MOVIES RCDATA "Python/src/core/modkit/bink_movies.py"
 PYTHON_PAYLOAD_CORE_MODKIT_CUTSCENE_PLAYER RCDATA "Python/src/core/modkit/cutscene_player.py"
 PYTHON_PAYLOAD_CORE_MODKIT_DIALOGUE_AUDIT RCDATA "Python/src/core/modkit/dialogue_audit.py"
 PYTHON_PAYLOAD_CORE_MODKIT_DIALOGUE_SIM RCDATA "Python/src/core/modkit/dialogue_sim.py"

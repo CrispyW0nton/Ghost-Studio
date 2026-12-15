@@ -62,7 +62,7 @@
     },
     {
         "project": "GhostRigger.Core.GUI.Display",
-        "python_file_count": 359,
+        "python_file_count": 360,
         "files": [
             "src\\gui\\__init__.py",
             "src\\gui\\assets\\__init__.py",
@@ -184,6 +184,7 @@
             "src\\gui\\modkit\\look_panel.py",
             "src\\gui\\modkit\\map_layout.py",
             "src\\gui\\modkit\\mods_page.py",
+            "src\\gui\\modkit\\movies_page.py",
             "src\\gui\\modkit\\quests_page.py",
             "src\\gui\\modkit\\quick_jump.py",
             "src\\gui\\modkit\\resource_editors.py",
@@ -762,7 +763,7 @@
     },
     {
         "project": "GhostRigger.Core.Resources",
-        "python_file_count": 25,
+        "python_file_count": 26,
         "files": [
             "src\\core\\assets\\__init__.py",
             "src\\core\\assets\\asset_preview.py",
@@ -777,6 +778,7 @@
             "src\\core\\game\\pykotor_gff_runtime_fix.py",
             "src\\core\\game\\pykotor_mdl_io_fix.py",
             "src\\core\\resources\\__init__.py",
+            "src\\core\\resources\\dlg_merge.py",
             "src\\core\\resources\\game_resource_provider.py",
             "src\\core\\resources\\gff_text_patch.py",
             "src\\core\\resources\\head_donor_catalog.py",
@@ -793,7 +795,7 @@
     },
     {
         "project": "GhostRigger.Core.Scene",
-        "python_file_count": 143,
+        "python_file_count": 144,
         "files": [
             "src\\core\\level\\__init__.py",
             "src\\core\\level\\kmap_model.py",
@@ -854,6 +856,7 @@
             "src\\core\\modules\\custom_module_packager.py",
             "src\\core\\modules\\dev_module_smoke.py",
             "src\\core\\modules\\imported_mesh_partition.py",
+            "src\\core\\modules\\kotor_dialogue_manifest.py",
             "src\\core\\modules\\map_agent.py",
             "src\\core\\modules\\map_studio_base_game_contract.py",
             "src\\core\\modules\\map_studio_command_history.py",
@@ -942,7 +945,7 @@
     },
     {
         "project": "GhostRigger.Core.Tools",
-        "python_file_count": 438,
+        "python_file_count": 439,
         "files": [
             "src\\adapters\\qt_viewport\\camera_gizmo_renderer.py",
             "src\\adapters\\qt_viewport\\camera_overlays.py",
@@ -1027,6 +1030,7 @@
             "src\\core\\lighting\\uv_atlas_generator.py",
             "src\\core\\lighting\\uv_channel_info.py",
             "src\\core\\modkit\\__init__.py",
+            "src\\core\\modkit\\bink_movies.py",
             "src\\core\\modkit\\cutscene_player.py",
             "src\\core\\modkit\\dialogue_audit.py",
             "src\\core\\modkit\\dialogue_sim.py",

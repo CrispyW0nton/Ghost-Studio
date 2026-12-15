@@ -120,6 +120,7 @@ PYTHON_PAYLOAD_GUI_MODKIT_JOURNAL_PAGE RCDATA "Python/src/gui/modkit/journal_pag
 PYTHON_PAYLOAD_GUI_MODKIT_LOOK_PANEL RCDATA "Python/src/gui/modkit/look_panel.py"
 PYTHON_PAYLOAD_GUI_MODKIT_MAP_LAYOUT RCDATA "Python/src/gui/modkit/map_layout.py"
 PYTHON_PAYLOAD_GUI_MODKIT_MODS_PAGE RCDATA "Python/src/gui/modkit/mods_page.py"
+PYTHON_PAYLOAD_GUI_MODKIT_MOVIES_PAGE RCDATA "Python/src/gui/modkit/movies_page.py"
 PYTHON_PAYLOAD_GUI_MODKIT_QUESTS_PAGE RCDATA "Python/src/gui/modkit/quests_page.py"
 PYTHON_PAYLOAD_GUI_MODKIT_QUICK_JUMP RCDATA "Python/src/gui/modkit/quick_jump.py"
 PYTHON_PAYLOAD_GUI_MODKIT_RESOURCE_EDITORS RCDATA "Python/src/gui/modkit/resource_editors.py"

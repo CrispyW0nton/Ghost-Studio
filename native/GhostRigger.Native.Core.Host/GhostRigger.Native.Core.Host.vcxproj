@@ -185,9 +185,12 @@ powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(G
   </ItemGroup>
   <Target Name="StageUnrealEditorPlugin" AfterTargets="Build">
     <ItemGroup>
-      <UnrealEditorPluginFiles Include="$(GhostRiggerRepoRoot)native\GhostRigger.Core.Unreal\EditorPlugin\GhostStudioExporter\**\*" Exclude="**\__pycache__\**;**\*.pyc" />
+      <UnrealEditorPluginFiles Include="$(GhostRiggerRepoRoot)native\GhostRigger.Core.Unreal\EditorPlugin\GhostStudioExporter\GhostStudioExporter.uplugin"><PluginPath>GhostStudioExporter.uplugin</PluginPath></UnrealEditorPluginFiles>
+      <UnrealEditorPluginFiles Include="$(GhostRiggerRepoRoot)native\GhostRigger.Core.Unreal\EditorPlugin\GhostStudioExporter\README.md"><PluginPath>README.md</PluginPath></UnrealEditorPluginFiles>
+      <UnrealEditorPluginFiles Include="$(GhostRiggerRepoRoot)native\GhostRigger.Core.Unreal\EditorPlugin\GhostStudioExporter\Content\Python\init_unreal.py"><PluginPath>Content\Python\init_unreal.py</PluginPath></UnrealEditorPluginFiles>
+      <UnrealEditorPluginFiles Include="$(GhostRiggerRepoRoot)native\GhostRigger.Core.Unreal\EditorPlugin\GhostStudioExporter\Content\Python\ghoststudio_unreal_exporter.py"><PluginPath>Content\Python\ghoststudio_unreal_exporter.py</PluginPath></UnrealEditorPluginFiles>
     </ItemGroup>
-    <Copy SourceFiles="@(UnrealEditorPluginFiles)" DestinationFiles="@(UnrealEditorPluginFiles->'$(OutDir)UnrealPlugin\GhostStudioExporter\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(UnrealEditorPluginFiles)" DestinationFiles="@(UnrealEditorPluginFiles->'$(OutDir)UnrealPlugin\GhostStudioExporter\%(PluginPath)')" SkipUnchangedFiles="true" />
   </Target>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />

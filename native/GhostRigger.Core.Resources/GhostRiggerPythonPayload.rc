@@ -13,6 +13,7 @@ PYTHON_PAYLOAD_CORE_GAME_PYKOTOR_BRIDGE RCDATA "Python/src/core/game/pykotor_bri
 PYTHON_PAYLOAD_CORE_GAME_PYKOTOR_GFF_RUNTIME_FIX RCDATA "Python/src/core/game/pykotor_gff_runtime_fix.py"
 PYTHON_PAYLOAD_CORE_GAME_PYKOTOR_MDL_IO_FIX RCDATA "Python/src/core/game/pykotor_mdl_io_fix.py"
 PYTHON_PAYLOAD_CORE_RESOURCES_INIT RCDATA "Python/src/core/resources/__init__.py"
+PYTHON_PAYLOAD_CORE_RESOURCES_DLG_MERGE RCDATA "Python/src/core/resources/dlg_merge.py"
 PYTHON_PAYLOAD_CORE_RESOURCES_GAME_RESOURCE_PROVIDER RCDATA "Python/src/core/resources/game_resource_provider.py"
 PYTHON_PAYLOAD_CORE_RESOURCES_GFF_TEXT_PATCH RCDATA "Python/src/core/resources/gff_text_patch.py"
 PYTHON_PAYLOAD_CORE_RESOURCES_HEAD_DONOR_CATALOG RCDATA "Python/src/core/resources/head_donor_catalog.py"

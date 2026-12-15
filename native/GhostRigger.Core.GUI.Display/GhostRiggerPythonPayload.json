@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.GUI.Display",
-    "file_count": 359,
+    "file_count": 360,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -693,7 +693,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_GUIDE_PAGE",
             "source_path": "src/gui/modkit/guide_page.py",
             "packaged_path": "Python/src/gui/modkit/guide_page.py",
-            "sha256": "7f1814886410d8deb16ad1566781437bfd7eb516fd9fd08849849637a9a5fab4"
+            "sha256": "2ced79cb18f11144a37a67b84b1e52edf18553fc4b9b14f84e3897fc2792c824"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_HOTKEYS_PAGE",
@@ -726,6 +726,12 @@
             "sha256": "04e99115b2dfad01db705907608b459fa5637717961c6935b4e4cc46e60eedcb"
         },
         {
+            "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_MOVIES_PAGE",
+            "source_path": "src/gui/modkit/movies_page.py",
+            "packaged_path": "Python/src/gui/modkit/movies_page.py",
+            "sha256": "86858fd7fe062bdfd20c407a4310841df4d604df177a4c785c533bde7276a013"
+        },
+        {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_QUESTS_PAGE",
             "source_path": "src/gui/modkit/quests_page.py",
             "packaged_path": "Python/src/gui/modkit/quests_page.py",
@@ -735,7 +741,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_QUICK_JUMP",
             "source_path": "src/gui/modkit/quick_jump.py",
             "packaged_path": "Python/src/gui/modkit/quick_jump.py",
-            "sha256": "3bccf53c02627c62a8bc90473352efab820bb70d51849ed9b83a8df1f1ac6064"
+            "sha256": "4f4aa28fd64e27f17baaaf136d10408b37a6834963327b922ba3f21ddb342582"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_RESOURCE_EDITORS",
@@ -801,7 +807,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_WORKSPACE_SHELL",
             "source_path": "src/gui/modkit/workspace_shell.py",
             "packaged_path": "Python/src/gui/modkit/workspace_shell.py",
-            "sha256": "de527c0a97d69ccd347c947b4578d6acc515430e18df031bff2f9b5341cb631c"
+            "sha256": "20d724ec6d519cabcc82cc697bff135f767ffb51dc0db4058ed819b43f74234a"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_MODKIT_WORLD_PANEL",
@@ -2109,7 +2115,7 @@
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_QT_MAIN_WINDOW",
             "source_path": "src/gui/windows/qt_main_window.py",
             "packaged_path": "Python/src/gui/windows/qt_main_window.py",
-            "sha256": "f87bab144793c8695a429c289629ae2193c9967f2010e7d35e54a206502f911c"
+            "sha256": "034fba657f95cfff6e35d2d5b0f6a9c11716c9ebe9a8283e1929f945c9e053ec"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_GUI_WINDOWS_QT_SCRIPTING_BLUEPRINT_PAGE",

@@ -117,6 +117,17 @@ Near-term priorities:
    flow; bring the remaining Retarget Studio lanes up to the
    preview/export/readback discipline of Unreal/Mixamo-to-KOTOR.
 
+## Movies (development build)
+
+Open **Movies** beside Sequences or use **Ctrl+K → Movies**. Double-click a movie from either configured game, use **Open movie**, or drop a local Bink 1 `.bik` or `.mp4` on the page. Windows **Open with** also accepts both formats. Playback uses Qt Multimedia. Switching workspaces pauses the player.
+
+To make a cutscene on Windows, install [RAD Video Tools](https://www.radgametools.com/bnkdown.htm) separately and use **Locate RAD Video Tools** to choose `radvideo64.exe` if needed. The encoder must support `/Bink1Old` (tested with 2026.12). Ghost Studio does not redistribute the encoder.
+
+1. Open a constant-frame-rate MP4 with stereo audio. For a replacement, match the original movie's dimensions, frame rate and audio format where possible.
+2. Choose **Fit within 640 × 480** for proportionally scaled video or **Keep source size**. Export to a new `.bik` outside the game. Existing files are protected.
+3. Choose **Play exported movie** to check picture, audio and timing. The exporter checks for a legacy `BIKi` header, index bounds, duration and an audio track when the MP4 has one.
+4. Stage the result under `Movies` in your mod. Use the original filename to replace an existing cutscene. A new movie needs a game script that calls it. Back up originals and test in the target game before release.
+
 ## Installation
 
 ### Windows x64 release
