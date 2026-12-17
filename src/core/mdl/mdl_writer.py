@@ -700,6 +700,13 @@ class MDLBinaryWriter:
         self._preserve_native_supernode_numbers = bool(
             getattr(model, "preserve_native_supernode_numbers", False)
         )
+        # Preserve a complete, unchanged binary identity map, including
+        # repeated inherited IDs in distinct slots of native character rigs.
+        native = getattr(model, '_gr_native_supernode_numbers', {})
+        exact = (len(native) == len(self._nodes) and
+                 sorted(n.index for n in self._nodes) == list(range(len(native))) and
+                 all(native.get(n.index) == n.number for n in self._nodes))
+        self._preserve_native_supernode_numbers |= exact
         # Authoring operations may insert or reorder geometry after loading
         # node-indexed skin tables. Preserve each original bind entry by name.
         skin_names = tuple(name.casefold() for name in original_skin_node_names)
@@ -731,7 +738,7 @@ class MDLBinaryWriter:
                 )
             if self._preserve_native_supernode_numbers:
                 previous = used_supernode_numbers.get(supernode_number)
-                if previous is not None:
+                if previous is not None and not exact:
                     raise ValueError(
                         "Preserved supernode number collision: "
                         f"{previous!r} and {getattr(nd, 'name', '')!r} both use "
@@ -771,7 +778,7 @@ class MDLBinaryWriter:
         self._names: List[str] = []
         self._name_idx: Dict[str, int] = {}
         self._name_idx_ci: Dict[str, int] = {}
-        for idx, nd in enumerate(self._nodes):
+        for nd in (sorted(self._nodes, key=lambda n: n.index) if exact else self._nodes):
             # One name entry per node (duplicates preserved) - see contract
             # note above.
             self._name_idx_by_node[id(nd)] = len(self._names)
@@ -1834,7 +1841,7 @@ class MDLBinaryWriter:
             )
         raw_tex_name = str(node.texture or '')
         raw_lm_name = str(node.lightmap or '')
-        tex_name = 'NULL' if raw_tex_name.strip().lower() == 'null' else raw_tex_name.lower()
+        tex_name = 'NULL' if raw_tex_name.strip().lower() == 'null' else raw_tex_name
         lm_name = 'NULL' if raw_lm_name.strip().lower() == 'null' else raw_lm_name.lower()
         # NOTE: the 24 bytes at mesh-header offset +152 are NOT two 12-byte
         # bitmap name slots.  PyKotor (and KotorBlender) parse them as an
@@ -2076,7 +2083,9 @@ class MDLBinaryWriter:
         # movement hit-checks read surfacemat.2da rows from these face materials,
         # so write the values that were read rather than texture-clamped slots.
         surface_mats = list(getattr(node, 'face_surface_mats', None) or ())
-        use_surface_mats = bool(node.flags & NodeFlags.AABB) and len(surface_mats) == len(node.faces)
+        # The viewport clamps skin materials to texture slots. Keep native surface IDs.
+        use_surface_mats = (bool(node.flags & NodeFlags.AABB) or
+                            (node.is_skin and self._preserve_native_supernode_numbers)) and len(surface_mats) == len(node.faces)
         for i, (v1, v2, v3) in enumerate(node.faces):
             if use_surface_mats:
                 mat = surface_mats[i]
