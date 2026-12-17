@@ -2089,7 +2089,8 @@ def _door_hook_name(template_resref: str, tag: str) -> str:
 def _door_hook_rooms(project: AuthoredModuleProject) -> dict[str, str]:
     """Explicit door -> owning room choices from ``project.extra["door_hook_rooms"]``.
 
-    Keys are door tags (or the hook name when a door has no tag); values are room
+    Keys are full door tags, matched case-insensitively before the 16-character hook
+    name, so long tags that share a hook prefix keep their own rooms; values are room
     resrefs. Exporters that build every room at one LYT origin need this, because the
     nearest-origin fallback then ties for every door.
     """
@@ -2097,11 +2098,14 @@ def _door_hook_rooms(project: AuthoredModuleProject) -> dict[str, str]:
     raw = project.extra.get("door_hook_rooms") if isinstance(project.extra, dict) else None
     if not isinstance(raw, dict):
         return {}
-    return {
-        normalise_resource_resref(str(key)): normalise_resref(str(value))
-        for key, value in raw.items()
-        if normalise_resource_resref(str(key))
-    }
+    return {str(key).strip().lower(): normalise_resref(str(value)) for key, value in raw.items() if str(key).strip()}
+
+
+def _door_room_choice(door_rooms: dict[str, str], door: Any, hook_name: str) -> str | None:
+    tag = str(getattr(door, "tag", "") or "").strip().lower()
+    if tag and tag in door_rooms:
+        return door_rooms[tag]
+    return door_rooms.get(hook_name)
 
 
 def _bearing_to_quaternion_z(bearing: float) -> tuple[float, float, float, float]:
@@ -2166,7 +2170,7 @@ def validate_authored_module_layout(project: AuthoredModuleProject) -> AuthoredM
             # duplicates, so this is informational rather than blocking.
             warnings.append(f"Door hook name {hook_name} is reused; emitting a numbered duplicate.")
         seen_door_hooks.add(hook_name)
-        chosen_room = door_rooms.get(hook_name)
+        chosen_room = _door_room_choice(door_rooms, door, hook_name)
         if chosen_room is not None and chosen_room not in room_set:
             blocking.append(f"Door hook {hook_name} names room {chosen_room or '(empty)'}, which is not in this module.")
         elif chosen_room is None and len(room_origins) > 1 and len(door.position) == 3:
@@ -2257,7 +2261,7 @@ def compile_authored_module_layout(project: AuthoredModuleProject) -> AuthoredMo
     for door in project.placements.doors:
         qx, qy, qz, qw = _bearing_to_quaternion_z(float(door.bearing))
         hook_name = _door_hook_name(door.template_resref, door.tag)
-        hook_room = door_rooms.get(hook_name) or _nearest_room(float(door.position[0]), float(door.position[1]))
+        hook_room = _door_room_choice(door_rooms, door, hook_name) or _nearest_room(float(door.position[0]), float(door.position[1]))
         hook_counts[hook_name] = hook_counts.get(hook_name, 0) + 1
         if hook_counts[hook_name] > 1:
             hook_name = f"{hook_name}_{hook_counts[hook_name]}"
