@@ -21,6 +21,7 @@ Tools exposed:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -38,7 +39,7 @@ def _err(msg: str) -> Dict[str, Any]:
 
 
 def get_tools() -> List[Dict[str, Any]]:
-    """Return tool definitions for walkmesh validation (read-only)."""
+    """Return walkmesh validation and collision-route tool definitions."""
     return [
         {
             "name": "kotor_walkmesh_validation_diagram",
@@ -90,6 +91,46 @@ def get_tools() -> List[Dict[str, Any]]:
                                                      "module; a later folder wins over an earlier one). Use the game's Override and any "
                                                      "staged fix folders, so rooms / LYT / GIT that live only in Override are checked."},
                 },
+            },
+        },
+        {
+            "name": "kotor_jka_collision_package",
+            "description": (
+                "Thin wrapper over Kotor Academy's JKA collision tools. The KJA tools and route kit are installed separately. "
+                "Plan the offline route, run selected stages into a work directory, or compare artifact hashes. "
+                "This tool never installs or launches a game."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["plan", "run", "compare"]},
+                    "request": {
+                        "type": "object",
+                        "description": "For plan/run: module_path, resref, route O/I, g8_brushes, g8_bytes, work_dir, "
+                                       "dispositions, kja_root and route_kit (or GHOST_KJA_ROOT and GHOST_JKA_ROUTE_KIT). "
+                                       "Use inputs for route paths, pinned for existing artifacts, and package_options for metadata.",
+                        "properties": {
+                            "module_path": {"type": "string"}, "resref": {"type": "string"},
+                            "route": {"type": "string", "enum": ["O", "I"]},
+                            "g8_brushes": {"type": "integer", "minimum": 1},
+                            "g8_bytes": {"type": "integer", "minimum": 1},
+                            "work_dir": {"type": "string"}, "dispositions": {"type": "string"},
+                            "kja_root": {"type": "string"}, "route_kit": {"type": "string"},
+                            "python_executable": {"type": "string", "description": "System Python path when Ghost embeds Python."},
+                            "module_sha256": {"type": "string"}, "bsp_sha256": {"type": "string"},
+                            "inputs": {"type": "object", "additionalProperties": {"type": "string"}},
+                            "pinned": {"type": "object", "additionalProperties": {"type": "string"}},
+                            "package_options": {"type": "object"},
+                        },
+                        "required": ["module_path", "resref", "route", "g8_brushes", "g8_bytes",
+                                     "work_dir", "dispositions"],
+                    },
+                    "stages": {"type": "array", "items": {"type": "string", "enum":
+                               ["census", "build", "wall50", "gates", "package"]}},
+                    "manifest": {"type": "string", "description": "Path to the run manifest for compare."},
+                    "reference": {"type": "string", "description": "Path to a SHA-256 reference JSON for compare."},
+                },
+                "required": ["action"],
             },
         },
     ]
@@ -260,3 +301,32 @@ async def handle_jka_walk_readiness(arguments: Dict[str, Any]) -> Dict[str, Any]
         return {"type": "text", "text": json.dumps(data)}
     except Exception as e:
         return _err(str(e))
+
+
+async def handle_jka_collision_package(arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """Dispatch the offline collision route in a worker thread."""
+    try:
+        try:
+            from src.core.validation import jka_collision_package as collision
+        except ImportError:
+            for parent in Path(__file__).resolve().parents:
+                if (parent / "src/core/validation/jka_collision_package.py").is_file():
+                    if str(parent) not in sys.path:
+                        sys.path.insert(0, str(parent))
+                    break
+            from src.core.validation import jka_collision_package as collision
+
+        action = arguments["action"]
+        if action == "plan":
+            result = collision.plan(arguments["request"])
+        elif action == "run":
+            result = await asyncio.to_thread(collision.run, arguments["request"], arguments.get("stages"))
+        elif action == "compare":
+            manifest, reference = (json.loads(Path(arguments[key]).read_text(encoding="utf-8-sig"))
+                                   for key in ("manifest", "reference"))
+            result = collision.compare(manifest, reference)
+        else:
+            return _err("Expected plan, run or compare")
+        return {"type": "text", "text": json.dumps(result)}
+    except (ImportError, KeyError, OSError, TypeError, ValueError) as error:
+        return _err(str(error))
