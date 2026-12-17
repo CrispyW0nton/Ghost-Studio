@@ -1,5 +1,18 @@
 # Changes
 
+## 2026-12-17 - Read user-call argument order from the compiler layout
+
+- Owner: FDNFIX
+- Intersects: a402e107 (PR 108 took PyKotor's argument order for every script).
+- Bioware's compiler (retail, TSLPatcher nwnnsscomp) puts main first and pushes
+  user-call arguments last-first. PyKotor's compiler puts main after its helpers
+  and pushes them in declaration order. The decompiler now chooses the order by
+  where main sits, so mixed-type parameters no longer come back reversed.
+- Story's three nwnnsscomp hub scripts recover their pre-108 source again, and
+  the 92-byte probe and a PyKotor mixed-argument script still round-trip exactly
+  (5 new tests with fixtures). All 97 Foundation scripts with helpers keep
+  PR 108's order, so its 32 of 116 exact round trips are unchanged.
+
 ## 2026-12-17 - Recover nested calls and NCS function boundaries
 
 - Owner: FDNFIX

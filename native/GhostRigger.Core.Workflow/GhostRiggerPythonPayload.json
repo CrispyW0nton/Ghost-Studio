@@ -873,7 +873,7 @@
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_NCS_DECOMPILER",
             "source_path": "src/core/scripting/ncs_decompiler.py",
             "packaged_path": "Python/src/core/scripting/ncs_decompiler.py",
-            "sha256": "1f093180eccea485f4d739f1db3e7af4ece8dbac8fc2533eb7bb7026f141b966"
+            "sha256": "e8732f1a4aca463f635433d498d882614c149bbbc050be3be67cba261c120f71"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_SCRIPTING_NCS_GAME_ABI",
