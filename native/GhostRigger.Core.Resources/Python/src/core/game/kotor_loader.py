@@ -841,13 +841,12 @@ def _mdl_to_kotormodel(pk_mdl, game_version: Optional[GameVersion]) -> KotorMode
     except Exception:
         pass
 
-    # node_id → pk_node  (needed for skin bone-map resolution)
-    id_to_pknode: Dict[int, object] = {}
-    try:
-        for n in pk_mdl.all_nodes():
-            id_to_pknode[int(n.node_id)] = n
-    except Exception:
-        pass
+    # Skin tables use geometry preorder, independent of name-table order.
+    def preorder(node):
+        yield node
+        for child in node.children:
+            yield from preorder(child)
+    id_to_pknode = dict(enumerate(preorder(pk_mdl.root))) if pk_mdl.root else {}
 
     # Convert geometry hierarchy
     if pk_mdl.root is not None:
@@ -1867,6 +1866,9 @@ def _convert_anim(pk_anim) -> Optional[Animation]:
             an = ModelNode()
             an.name  = pk_anode.name or 'node'
             an.index = int(pk_anode.node_id)
+            p, q = pk_anode.position, pk_anode.orientation
+            an.position = (p.x, p.y, p.z)
+            an.rotation = (q.x, q.y, q.z, q.w)
             _read_controllers(pk_anode, an)
             anim.nodes.append(an)
             converted_by_id[id(pk_anode)] = an
@@ -1994,7 +1996,7 @@ def _apply_bind_pose(model: KotorModel) -> None:
                 import math as _math
                 cx, cy, cz, cw = float(v0[0]), float(v0[1]), float(v0[2]), float(v0[3])
                 mag = _math.sqrt(cx*cx + cy*cy + cz*cz + cw*cw)
-                if mag > 1e-9:
+                if mag > 1e-9 and node.rotation != (cx, cy, cz, cw):
                     node.rotation = (cx/mag, cy/mag, cz/mag, cw/mag)
             elif ct == 100 and len(v0) >= 3:
                 # ctype == 100: selfillum_color (CTRL_MESH_SELFILLUMCOLOR)
