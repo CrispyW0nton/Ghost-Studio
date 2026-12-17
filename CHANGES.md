@@ -1,5 +1,15 @@
 # Changes
 
+## 2026-12-17 - Recover nested calls and NCS function boundaries
+
+- Owner: FDNFIX
+- Keep nested call result slots separate from declarations. Bound functions
+  by their reachable returns and recover uncalled definitions between known
+  call targets. Preserve user-function argument order and signed stack offsets.
+- The 92-byte K2 probe recompiles exactly. Exact Foundation round trips rose
+  from 19 of 116 to 32 of 116 with no regressions. Three existing Ghost
+  decompiler tests passed.
+
 ## 2026-12-14 - Play and export Bink 1 cutscenes
 
 - Owner: LordVaderCW
