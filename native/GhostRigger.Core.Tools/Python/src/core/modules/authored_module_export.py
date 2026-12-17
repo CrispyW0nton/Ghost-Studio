@@ -647,6 +647,10 @@ def _make_walkmesh_node(md: Any, geometry: AuthoredRoomGeometry, parent: Any) ->
         vertex_space=2,  # AABB_WALK: skip rendering
     )
     node.render = False
+    # K2 builds stencil shadow volumes from shadow=1 meshes into fixed 4,096-vertex / 2,048-face
+    # scratch arrays with no bounds check (BuildExtrudedShadowVertices 0x43B790); a room walkmesh is
+    # never rendered and must not cast. ModelNode.has_shadow defaults to True.
+    node.has_shadow = False
     node.walkmesh = True
     node.parent = parent
     node.compute_bounds()
