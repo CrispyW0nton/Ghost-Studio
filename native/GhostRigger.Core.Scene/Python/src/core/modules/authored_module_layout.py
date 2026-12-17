@@ -2086,6 +2086,24 @@ def _door_hook_name(template_resref: str, tag: str) -> str:
     return normalise_resource_resref(tag) or normalise_resource_resref(template_resref)
 
 
+def _door_hook_rooms(project: AuthoredModuleProject) -> dict[str, str]:
+    """Explicit door -> owning room choices from ``project.extra["door_hook_rooms"]``.
+
+    Keys are door tags (or the hook name when a door has no tag); values are room
+    resrefs. Exporters that build every room at one LYT origin need this, because the
+    nearest-origin fallback then ties for every door.
+    """
+
+    raw = project.extra.get("door_hook_rooms") if isinstance(project.extra, dict) else None
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        normalise_resource_resref(str(key)): normalise_resref(str(value))
+        for key, value in raw.items()
+        if normalise_resource_resref(str(key))
+    }
+
+
 def _bearing_to_quaternion_z(bearing: float) -> tuple[float, float, float, float]:
     half = float(bearing) * 0.5
     return (0.0, 0.0, math.sin(half), math.cos(half))
@@ -2130,6 +2148,13 @@ def validate_authored_module_layout(project: AuthoredModuleProject) -> AuthoredM
     if len(room_set) > 1 and not any(room.visible_rooms for room in project.rooms):
         warnings.append("Multi-room layout has no explicit VIS links; each room will see only itself.")
     seen_door_hooks: set[str] = set()
+    door_rooms = _door_hook_rooms(project)
+    room_origins = []
+    for room in project.rooms:
+        try:
+            room_origins.append((_room_name(room), float(room.position[0]), float(room.position[1])))
+        except Exception:
+            pass
     for index, door in enumerate(project.placements.doors):
         hook_name = _door_hook_name(door.template_resref, door.tag)
         if not hook_name:
@@ -2141,6 +2166,21 @@ def validate_authored_module_layout(project: AuthoredModuleProject) -> AuthoredM
             # duplicates, so this is informational rather than blocking.
             warnings.append(f"Door hook name {hook_name} is reused; emitting a numbered duplicate.")
         seen_door_hooks.add(hook_name)
+        chosen_room = door_rooms.get(hook_name)
+        if chosen_room is not None and chosen_room not in room_set:
+            blocking.append(f"Door hook {hook_name} names room {chosen_room or '(empty)'}, which is not in this module.")
+        elif chosen_room is None and len(room_origins) > 1 and len(door.position) == 3:
+            try:
+                dx, dy = float(door.position[0]), float(door.position[1])
+                distances = sorted(((ox - dx) ** 2 + (oy - dy) ** 2, name) for name, ox, oy in room_origins)
+                if math.isclose(distances[0][0], distances[1][0], rel_tol=1e-9, abs_tol=1e-9):
+                    tied = ", ".join(name for distance, name in distances if math.isclose(distance, distances[0][0], rel_tol=1e-9, abs_tol=1e-9))
+                    warnings.append(
+                        f"Door hook {hook_name} is equally near the LYT origins of rooms {tied}; "
+                        "set project.extra['door_hook_rooms'] to choose its room."
+                    )
+            except Exception:
+                pass
         if len(door.position) != 3:
             blocking.append(f"Door hook {hook_name} requires an XYZ layout position.")
         else:
@@ -2213,9 +2253,11 @@ def compile_authored_module_layout(project: AuthoredModuleProject) -> AuthoredMo
         return best_name
 
     hook_counts: dict[str, int] = {}
+    door_rooms = _door_hook_rooms(project)
     for door in project.placements.doors:
         qx, qy, qz, qw = _bearing_to_quaternion_z(float(door.bearing))
         hook_name = _door_hook_name(door.template_resref, door.tag)
+        hook_room = door_rooms.get(hook_name) or _nearest_room(float(door.position[0]), float(door.position[1]))
         hook_counts[hook_name] = hook_counts.get(hook_name, 0) + 1
         if hook_counts[hook_name] > 1:
             hook_name = f"{hook_name}_{hook_counts[hook_name]}"
@@ -2229,7 +2271,7 @@ def compile_authored_module_layout(project: AuthoredModuleProject) -> AuthoredMo
                 qy,
                 qz,
                 qw,
-                room=_nearest_room(float(door.position[0]), float(door.position[1])),
+                room=hook_room,
             )
         )
     connection_audit = audit_authored_room_connections(project)
