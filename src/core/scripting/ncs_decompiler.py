@@ -85,6 +85,7 @@ for _name, _op, _prec in (("ADD", "+", 12), ("SUB", "-", 12), ("MUL", "*", 13), 
     ):
         _BINARY[_name + _suffix] = (_op, _prec, _type)
 _UNARY = {"NOTI": ("!", "int"), "NEGI": ("-", "int"), "NEGF": ("-", "float"), "COMPI": ("~", "int")}
+_OPERAND_TYPE = {"I": "int", "F": "float", "S": "string", "O": "object", "V": "vector"}
 
 
 def _size(type_name: str) -> int:
@@ -123,6 +124,7 @@ class _Entry:
     size: int
     prec: int = 100
     read: bool = False
+    parameter: _Entry | None = None
 
 
 @dataclass(eq=False)
@@ -142,6 +144,7 @@ class _Func:
     params: int = 0
     ret: int = 0
     param_types: list[str] | None = None
+    param_names: list[str] | None = None
     ret_type: str = "void"
     lines: list[str] = field(default_factory=list)
 
@@ -164,7 +167,6 @@ class GhostNcsDecompiler:
         self._skip_head: set[int] = set()
         self._closure_depth = 0
         self.cur: _Func | None = None
-        self._base_len = 0
         self._names = 0
         self._stem = "Local"
         self._switch_ends: list[int] = []
@@ -256,11 +258,9 @@ class GhostNcsDecompiler:
         if func.analyzing:
             raise NcsDecompileUnsupported("recursive subroutine")
         func.analyzing = True
-        if self.ops[func.exit] != "RETN":
-            raise NcsDecompileUnsupported(f"{func.name} does not end in RETN")
         depth = {func.start: 0}
         work = [func.start]
-        returns: set[int] = set()
+        returns: dict[int, int] = {}
         lowest_write = 0
         while work:
             i = work.pop()
@@ -269,7 +269,7 @@ class GhostNcsDecompiler:
                 raise NcsDecompileUnsupported(f"{func.name} jumps outside its body")
             op = self.ops[i]
             if op == "RETN":
-                returns.add(d)
+                returns[i] = d
                 continue
             if op == "STORE_STATE":
                 if self.ops[i + 1] != "JMP":
@@ -292,9 +292,17 @@ class GhostNcsDecompiler:
                 else:
                     depth[j] = nd
                     work.append(j)
-        if len(returns) != 1:
+        if not returns:
+            raise NcsDecompileUnsupported(f"{func.name} has no reachable RETN")
+        if len(set(returns.values())) != 1:
             raise NcsDecompileUnsupported(f"{func.name} returns with different stack depths")
-        func.params = -returns.pop()
+        # The next JSR target is an upper bound. Uncalled routines can occupy
+        # the gap after this function, and action-closure returns are skipped above.
+        exit_at = max(returns)
+        if max(depth) != exit_at:
+            raise NcsDecompileUnsupported(f"{func.name} has reachable code after its last RETN")
+        func.end = exit_at + 1
+        func.params = -returns[exit_at]
         if func.params < 0:
             raise NcsDecompileUnsupported(f"{func.name} leaves values on the stack")
         func.ret = max(0, -func.params - lowest_write)
@@ -314,9 +322,9 @@ class GhostNcsDecompiler:
         if not starts or starts[0] != stub:
             raise NcsDecompileUnsupported("code between the entry stub and the first function")
         main_start = self.target(stub - 2)
-        for number, start in enumerate(starts):
-            end = starts[number + 1] if number + 1 < len(starts) else len(ops)
-            self.func_at[start] = _Func(start, end, "")
+        bounds = list(zip(starts, [*starts[1:], len(ops)]))
+        for start, end in bounds:
+            self.func_at[start] = _Func(start, end, f"function at {start}")
         for i, op in enumerate(ops):
             if op == "JMP" and self.target(i) <= i:
                 self.loop_heads[self.target(i)] = max(i, self.loop_heads.get(self.target(i), -1))
@@ -328,6 +336,17 @@ class GhostNcsDecompiler:
             globals_start = main_start
             entry.name = "#globals"
             main_start = self._globals(entry, save, main_ret)
+        for start, limit in bounds:
+            func = self.func_at[start]
+            while True:
+                if func.start != globals_start:
+                    self._analyze(func)
+                if func.end == limit:
+                    break
+                # An uncalled definition has no JSR target. Recover its start
+                # from the preceding function's exit inside this interval.
+                self.func_at[func.end] = func = _Func(func.end, limit, f"function at {func.end}")
+        starts = sorted(self.func_at)
         subs = 0
         for start in starts:
             func = self.func_at[start]
@@ -343,17 +362,14 @@ class GhostNcsDecompiler:
         self._analyze(main)
         if main.params or main.ret != (4 if main_ret == "int" else 0):
             raise NcsDecompileUnsupported("entry function frame does not match its stub")
-        queue = [main]
+        queue = [main, *(self.func_at[start] for start in starts if start not in (main_start, globals_start))]
         done: set[int] = {globals_start}
         while queue:
             func = queue.pop(0)
             if func.start in done:
                 continue
             done.add(func.start)
-            queue.extend(self._decompile_function(func))
-        missing = [func.name for func in self.func_at.values() if func.start not in done]
-        if missing:
-            raise NcsDecompileUnsupported("unreached subroutines: " + ", ".join(missing))
+            queue[0:0] = self._decompile_function(func)
         ordered = [self.func_at[start] for start in starts if start != globals_start]
         lines: list[str] = list(self.global_lines)
         if lines:
@@ -374,7 +390,7 @@ class GhostNcsDecompiler:
         ops = self.ops
         stack: list[_Entry] = []
         out: list[Any] = []
-        self.cur, self._base_len, self._names, self._stem = func, 0, 0, "Global"
+        self.cur, self._names, self._stem = func, 0, "Global"
         self._called = []
         try:
             self._run(func.start, save, stack, out, 0)
@@ -403,8 +419,9 @@ class GhostNcsDecompiler:
             if ops[k] != "MOVSP" or self.args(k) != [-size]:
                 raise NcsDecompileUnsupported("globals entry does not pop its globals")
             k += 1
-        if ops[k] != "RETN" or k != func.exit:
-            raise NcsDecompileUnsupported("globals entry has extra code")
+        if k > func.exit or ops[k] != "RETN":
+            raise NcsDecompileUnsupported("globals entry does not end in RETN")
+        func.end = k + 1
         self.globals = stack
         self.global_lines = self._render(out)
         return main_start
@@ -419,7 +436,7 @@ class GhostNcsDecompiler:
         raise NcsDecompileUnsupported(f"global access {offset}/{size} does not match a global")
 
     def _signature(self, func: _Func) -> str:
-        params = ", ".join(f"{t} {self._param_name(t, k)}" for k, t in enumerate(func.param_types or []))
+        params = ", ".join(f"{kind} {name}" for kind, name in zip(func.param_types or [], func.param_names or []))
         return f"{func.ret_type} {func.name}({params})"
 
     @staticmethod
@@ -431,15 +448,19 @@ class GhostNcsDecompiler:
         stack: list[_Entry] = []
         if func.ret:
             stack.append(_Entry("ret", func.ret_type, "<return>", func.ret))
-        types = list(func.param_types or [])
+        types = func.param_types if func.param_types is not None else [""] * (func.params // 4)
         if sum(_size(t) for t in types) != func.params:
             raise NcsDecompileUnsupported(f"{func.name} parameter sizes do not match its frame")
-        for number in reversed(range(len(types))):
-            stack.append(_Entry("var", types[number], self._param_name(types[number], number), _size(types[number])))
-        self.cur, self._base_len, self._names = func, len(stack), 0
+        func.param_names = [self._param_name(kind, number) for number, kind in enumerate(types)]
+        params = [_Entry("var", kind, name, _size(kind)) for kind, name in zip(types, func.param_names)]
+        stack.extend(params)
+        self.cur, self._names = func, 0
         self._called: list[_Func] = []
         out: list[Any] = []
         self._run(func.start, func.exit, stack, out, 1)
+        if any(not param.type for param in params) or (func.ret and func.ret_type == "void"):
+            raise NcsDecompileUnsupported(f"{func.name} has an unresolved parameter or return type")
+        func.param_types = [param.type for param in params]
         func.lines = self._render(out)
         return self._called
 
@@ -461,12 +482,22 @@ class GhostNcsDecompiler:
         if any(entry.kind not in ("var", "ret", "switch") for entry in stack):
             raise NcsDecompileUnsupported("statement while values are pending on the stack")
 
+    @staticmethod
+    def _hint_type(entry: _Entry, kind: str) -> str:
+        parameter = entry.parameter
+        if parameter is not None:
+            if parameter.type and kind and kind != parameter.type:
+                raise NcsDecompileUnsupported(f"conflicting types for {parameter.text}")
+            parameter.type = parameter.type or kind
+            entry.type = parameter.type
+        return entry.type
+
     def _stmt(self, out: list[Any], indent: int, stack: list[_Entry], text: str) -> None:
         self._require_clean(stack)
         out.append((indent, text))
 
     def _locate(self, stack: list[_Entry], offset: int, size: int) -> tuple[_Entry, str]:
-        address = sum(entry.size for entry in stack) + int(offset)
+        address = sum(entry.size for entry in stack) + self._signed(offset)
         start = 0
         for entry in stack:
             if start <= address < start + entry.size or (entry.size == 0 and address == start and size == 0):
@@ -548,10 +579,13 @@ class GhostNcsDecompiler:
                 continue
             op, args = self.ops[i], self.args(i)
             if op in _RSADD:
-                var = _Entry("var", _RSADD[op], self._new_name(_RSADD[op], self._stem), 4)
-                self._require_clean(stack)
-                stack.append(var)
-                out.append(_Decl(var, indent))
+                if any(entry.kind not in ("var", "ret", "switch") for entry in stack):
+                    # An inner user call reserves its result after outer arguments are pushed.
+                    stack.append(_Entry("slot", _RSADD[op], "<call result>", 4))
+                else:
+                    var = _Entry("var", _RSADD[op], self._new_name(_RSADD[op], self._stem), 4)
+                    stack.append(var)
+                    out.append(_Decl(var, indent))
             elif op.startswith("CONST"):
                 stack.append(self._literal(i))
             elif op == "CPTOPSP":
@@ -565,7 +599,8 @@ class GhostNcsDecompiler:
                 if entry.kind != "var":
                     raise NcsDecompileUnsupported(f"copy of a pending value at {i}")
                 entry.read = True
-                stack.append(_Entry("temp", "float" if part else entry.type, entry.text + part, int(args[1])))
+                stack.append(_Entry("temp", "float" if part else entry.type, entry.text + part, int(args[1]),
+                                    parameter=entry if not entry.type else None))
             elif op == "CPDOWNSP":
                 i = self._assign(i, hi, stack, out, indent)
                 continue
@@ -624,11 +659,14 @@ class GhostNcsDecompiler:
                 value = stack.pop()
                 if value.kind != "temp":
                     raise NcsDecompileUnsupported(f"{op} on a non-value")
+                self._hint_type(value, type_name)
                 stack.append(_Entry("temp", type_name, symbol + self._wrap(value, 14), 4, 14))
             elif op in _BINARY or _compare_op(op):
                 right, left = stack.pop(), stack.pop()
                 if right.kind != "temp" or left.kind != "temp":
                     raise NcsDecompileUnsupported(f"{op} on a non-value")
+                for entry, suffix in zip((left, right), op[-2:]):
+                    self._hint_type(entry, _OPERAND_TYPE.get(suffix, ""))
                 symbol, prec, type_name = _BINARY[op] if op in _BINARY else (*_compare_op(op), "int")
                 text = f"{self._wrap(left, prec)} {symbol} {self._wrap(right, prec, right=True)}"
                 stack.append(_Entry("temp", type_name, text, _size(type_name), prec))
@@ -652,6 +690,12 @@ class GhostNcsDecompiler:
                 j += 1
             if not (self.ops[j] == "RETN" or (self.ops[j] == "JMP" and self.target(j) == self.cur.exit)):
                 raise NcsDecompileUnsupported(f"return value without an exit at {i}")
+            if self.cur.ret_type == "void":
+                self.cur.ret_type = self._hint_type(value, "")
+                if not self.cur.ret_type:
+                    raise NcsDecompileUnsupported(f"unknown return type at {i}")
+            else:
+                self._hint_type(value, self.cur.ret_type)
             stack.pop()
             self._stmt(out, indent, stack, f"return {value.text};")
             if j >= hi:
@@ -663,6 +707,9 @@ class GhostNcsDecompiler:
             return k
         if target.kind != "var" or self.ops[i + 1] != "MOVSP" or self.args(i + 1) != [-size]:
             raise NcsDecompileUnsupported(f"assignment shape at {i}")
+        if not target.type:
+            target.type = self._hint_type(value, "")
+        self._hint_type(value, target.type)
         stack.pop()
         self._require_clean(stack)
         last = out[-1] if out else None
@@ -688,7 +735,7 @@ class GhostNcsDecompiler:
         if not self._closure_depth and j < hi and (
             self.ops[j] == "RETN" or (self.ops[j] == "JMP" and self.target(j) == self.cur.exit)
         ):
-            if len(probe) != self._base_len or self.cur.ret:
+            if probe or self.cur.ret:
                 raise NcsDecompileUnsupported(f"partial return cleanup at {i}")
             self._stmt(out, indent, stack, "return;")
             return j + 1
@@ -712,6 +759,8 @@ class GhostNcsDecompiler:
                     raise NcsDecompileUnsupported(f"{engine.name} action argument is not a closure")
             elif value.kind != "temp" or value.size != _size(kind):
                 raise NcsDecompileUnsupported(f"{engine.name} argument {param.name} does not match")
+            else:
+                self._hint_type(value, kind)
             texts.append(value.text)
         if argc == len(params):
             while texts and self._is_default(params[len(texts) - 1], texts[-1]):
@@ -730,10 +779,16 @@ class GhostNcsDecompiler:
     def _call(self, i: int, stack: list[_Entry], out: list[Any], indent: int) -> None:
         callee = self.func_at[self.target(i)]
         self._analyze(callee)
-        args = self._pop_bytes(stack, callee.params)
+        # User calls push arguments in declaration order. ACTION pushes them in reverse.
+        args = list(reversed(self._pop_bytes(stack, callee.params)))
         if any(entry.kind != "temp" for entry in args):
             raise NcsDecompileUnsupported(f"{callee.name} argument is not a value")
-        types = [entry.type for entry in args]
+        hints = callee.param_types if callee.param_types is not None else [""] * len(args)
+        if len(args) != len(hints):
+            raise NcsDecompileUnsupported(f"{callee.name} called with different argument counts")
+        types = [self._hint_type(entry, kind) for entry, kind in zip(args, hints)]
+        if any(not kind for kind in types):
+            raise NcsDecompileUnsupported(f"{callee.name} called with unresolved argument types")
         if callee.param_types is None:
             callee.param_types = types
             self._called.append(callee)
@@ -745,9 +800,12 @@ class GhostNcsDecompiler:
             return
         slot = stack[-1] if stack else None
         last = out[-1] if out else None
-        if slot is None or slot.kind != "var" or slot.size != callee.ret or not (isinstance(last, _Decl) and last.var is slot):
+        if slot is None or slot.size != callee.ret:
             raise NcsDecompileUnsupported(f"{callee.name} return slot not found")
-        out.pop()
+        if slot.kind != "slot":
+            if slot.kind != "var" or not (isinstance(last, _Decl) and last.var is slot):
+                raise NcsDecompileUnsupported(f"{callee.name} return slot not found")
+            out.pop()
         if callee.ret_type == "void":
             callee.ret_type = slot.type
         stack[-1] = _Entry("temp", callee.ret_type, text, callee.ret)
@@ -892,6 +950,7 @@ class GhostNcsDecompiler:
         condition = stack.pop() if stack else None
         if condition is None or condition.kind != "temp":
             raise NcsDecompileUnsupported(f"condition at {i} is not a value")
+        self._hint_type(condition, "int")
         self._require_clean(stack)
         last = end - 1
         then_hi, else_range, after = end, None, end
