@@ -516,5 +516,6 @@ knowledge_base/test_artifacts/*.zip
 !/tests/test_unreal_map_workflow.py
 !/tests/test_unreal_native_snapshot.py
 !/tests/test_unreal_pipeline_payloads.py
+!/tests/test_ncs_decompiler_call_order.py
 
 !tests/test_unreal_pipeline_jobs.py

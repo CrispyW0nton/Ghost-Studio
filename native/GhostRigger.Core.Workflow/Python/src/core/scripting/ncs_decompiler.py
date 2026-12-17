@@ -163,6 +163,7 @@ class GhostNcsDecompiler:
         self.functions = list(functions)
         self.constants = {str(row.name): row.value for row in constants}
         self.func_at: dict[int, _Func] = {}
+        self._args_in_order = False
         self.loop_heads: dict[int, int] = {}
         self._skip_head: set[int] = set()
         self._closure_depth = 0
@@ -347,6 +348,10 @@ class GhostNcsDecompiler:
                 # from the preceding function's exit inside this interval.
                 self.func_at[func.end] = func = _Func(func.end, limit, f"function at {func.end}")
         starts = sorted(self.func_at)
+        # Bioware's compiler (retail, nwnnsscomp) emits main first and pushes user-call
+        # arguments last-first, like ACTION. PyKotor's compiler emits main after its
+        # helpers and pushes them in declaration order. The layout tells them apart.
+        self._args_in_order = any(start < main_start for start in starts if start != globals_start)
         subs = 0
         for start in starts:
             func = self.func_at[start]
@@ -453,7 +458,7 @@ class GhostNcsDecompiler:
             raise NcsDecompileUnsupported(f"{func.name} parameter sizes do not match its frame")
         func.param_names = [self._param_name(kind, number) for number, kind in enumerate(types)]
         params = [_Entry("var", kind, name, _size(kind)) for kind, name in zip(types, func.param_names)]
-        stack.extend(params)
+        stack.extend(params if self._args_in_order else reversed(params))
         self.cur, self._names = func, 0
         self._called: list[_Func] = []
         out: list[Any] = []
@@ -779,8 +784,10 @@ class GhostNcsDecompiler:
     def _call(self, i: int, stack: list[_Entry], out: list[Any], indent: int) -> None:
         callee = self.func_at[self.target(i)]
         self._analyze(callee)
-        # User calls push arguments in declaration order. ACTION pushes them in reverse.
-        args = list(reversed(self._pop_bytes(stack, callee.params)))
+        # _pop_bytes returns the top first: last-first pushes come back in declaration order.
+        args = self._pop_bytes(stack, callee.params)
+        if self._args_in_order:
+            args.reverse()
         if any(entry.kind != "temp" for entry in args):
             raise NcsDecompileUnsupported(f"{callee.name} argument is not a value")
         hints = callee.param_types if callee.param_types is not None else [""] * len(args)
