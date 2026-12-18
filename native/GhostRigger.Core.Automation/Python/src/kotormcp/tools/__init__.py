@@ -59,7 +59,8 @@ Architecture note (Constantine, "Structured Design"):
   Refs           (6): kotor_list_references, kotor_find_referrers,
                       kotor_find_strref_referrers, kotor_describe_dlg,
                       kotor_describe_jrl, kotor_describe_resource_refs
-  Walkmesh       (3): kotor_walkmesh_validation_diagram, kotor_jka_walk_readiness, kotor_jka_collision_package
+  Walkmesh       (5): kotor_walkmesh_validation_diagram, kotor_jka_walk_readiness, kotor_jka_collision_package,
+                      kotor_write_wok, kotor_wok_roundtrip
   Archives       (2): kotor_list_archive, kotor_extract_resource
   DebugMaterials (16): material/texture/render assembly debug tools
   Retargeting    (4): ghostrigger_get_retarget_skeleton_info,
@@ -349,6 +350,10 @@ async def handle_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         return await walkmesh.handle_jka_walk_readiness(arguments)
     if name == "kotor_jka_collision_package":
         return await walkmesh.handle_jka_collision_package(arguments)
+    if name == "kotor_write_wok":
+        return await walkmesh.handle_write_wok(arguments)
+    if name == "kotor_wok_roundtrip":
+        return await walkmesh.handle_wok_roundtrip(arguments)
 
     # ── Archive tools (v3.4 — ported from upstream KotorMCP) ─────────────────
     if name == "kotor_list_archive":

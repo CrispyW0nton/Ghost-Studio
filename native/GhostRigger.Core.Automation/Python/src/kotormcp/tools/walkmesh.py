@@ -15,6 +15,8 @@ Improvements over upstream (from PyKotor test_bwm.py review, v3.4.1):
 
 Tools exposed:
   kotor_walkmesh_validation_diagram — text validation diagram for a BWM/WOK file
+  kotor_write_wok                   — write an area WOK with Map Studio's writer (AABB, adjacency, perimeters)
+  kotor_wok_roundtrip               — re-serialize a WOK through that writer and compare (IDENTICAL / EQUIVALENT)
   kotor_jka_walk_readiness          — Kotor Academy JKA-mode walkmesh gate for a whole module (hull gaps / slivers,
                                       steep faces, seam steps, spawn / door clearance); core: src/core/validation/jka_walk_readiness.py
 """
@@ -22,7 +24,9 @@ Tools exposed:
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import struct
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List
@@ -131,6 +135,51 @@ def get_tools() -> List[Dict[str, Any]]:
                     "reference": {"type": "string", "description": "Path to a SHA-256 reference JSON for compare."},
                 },
                 "required": ["action"],
+            },
+        },
+        {
+            "name": "kotor_write_wok",
+            "description": (
+                "Write an area walkmesh (WOK, BWM V1.0) with Map Studio's index-stable writer: a full AABB tree (one leaf "
+                "per face), adjacency, edges with transitions and every perimeter loop. Give vertices, faces (vertex "
+                "indices, surface material, optional per-edge transition indices) and the output path. Refuses to write "
+                "unless every face is in the AABB tree, perimeters exist and PyKotor reads it back. Returns counts, "
+                "sha256 and face_order (output face -> input face; walkable faces are stored first)."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "out_path": {"type": "string", "description": "Where to write the .wok."},
+                    "vertices": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}},
+                    "faces": {"type": "array", "items": {"type": "object", "properties": {
+                        "v": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3},
+                        "material": {"type": "integer", "description": "Surface material (surfacemat.2da row)."},
+                        "transitions": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3,
+                                        "description": "Per edge (v1-v2, v2-v3, v3-v1): room-link index, or -1."}},
+                        "required": ["v", "material"]}},
+                    "position": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                    "name": {"type": "string"},
+                    "write_failing": {"type": "boolean", "default": False, "description": "Write even if a check fails (diagnostics only)."},
+                },
+                "required": ["out_path", "vertices", "faces"],
+            },
+        },
+        {
+            "name": "kotor_wok_roundtrip",
+            "description": (
+                "Round-trip gate for the WOK writer: read a WOK (file path, or game + resref from the installation), "
+                "re-serialize it through Map Studio's writer (never the raw passthrough) and compare. Verdict IDENTICAL "
+                "(bytes equal), EQUIVALENT (vertices, faces, materials, adjacency, edges and transitions, perimeter loops "
+                "and AABB coverage equal) or DIFFERENT, with stats for both. Read-only unless out_path is given."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "wok_path": {"type": "string"},
+                    "game": {"type": "string", "description": "k1 or k2 (with resref, instead of wok_path)."},
+                    "resref": {"type": "string"},
+                    "out_path": {"type": "string", "description": "Optional: save the rewritten bytes here."},
+                },
             },
         },
     ]
@@ -329,4 +378,151 @@ async def handle_jka_collision_package(arguments: Dict[str, Any]) -> Dict[str, A
             return _err("Expected plan, run or compare")
         return {"type": "text", "text": json.dumps(result)}
     except (ImportError, KeyError, OSError, TypeError, ValueError) as error:
+        return _err(str(error))
+
+
+# ── WOK writer: Map Studio's index-stable BWM writer as tools ────────────────
+# PyKotor's bytes_bwm is NOT used: it writes AABB split planes as an axis index,
+# can drop faces from the tree and can emit zero perimeter loops (unwalkable rooms).
+
+_AABB_NODE = 44  # 6 floats bbox, face index, unknown, plane, left, right
+
+
+def _wok_core():
+    """Return Ghost's module_format (Map Studio's WOKData / BWM writer)."""
+    try:
+        from src.core.modules import module_format
+    except ImportError:
+        for parent in Path(__file__).resolve().parents:
+            if (parent / "src" / "core" / "modules" / "__init__.py").is_file():
+                if str(parent) not in sys.path:
+                    sys.path.insert(0, str(parent))
+                break
+        from src.core.modules import module_format
+    return module_format
+
+
+def _bwm_tables(data: bytes) -> Dict[str, Any]:
+    """Decode the BWM tables the engine reads (header at byte 72)."""
+    if len(data) < 136 or data[:8] != b"BWM V1.0":
+        raise ValueError("not a BWM V1.0 walkmesh")
+    (vc, vo, fc, fo, mo, _no, _po, ac, ao, _unk, wc, ado, ec, eo, pc, pof) = struct.unpack_from("<16I", data, 72)
+    leaves = [struct.unpack_from("<i", data, ao + _AABB_NODE * i + 24)[0] for i in range(ac)]
+    perims = list(struct.unpack_from(f"<{pc}I", data, pof)) if pc else []
+    edges = [struct.unpack_from("<2i", data, eo + 8 * i) for i in range(ec)]
+    loops, start = [], 0
+    for end in perims:
+        loops.append(frozenset(edge for edge, _ in edges[start:end]))
+        start = end
+    return {
+        "type": struct.unpack_from("<I", data, 8)[0],
+        "verts": [struct.unpack_from("<3f", data, vo + 12 * i) for i in range(vc)],
+        "faces": [struct.unpack_from("<3I", data, fo + 12 * i) for i in range(fc)],
+        "materials": list(struct.unpack_from(f"<{fc}I", data, mo)) if fc else [],
+        "walkable": wc,
+        "adjacency": [struct.unpack_from("<3i", data, ado + 12 * i) for i in range(wc)],
+        "edges": edges,
+        "loops": loops,
+        "aabb_nodes": ac,
+        "aabb_leaves": [index for index in leaves if index >= 0],
+    }
+
+
+def _bwm_stats(data: bytes) -> Dict[str, Any]:
+    """Counts plus the engine checks: every face in the AABB tree, perimeters present."""
+    t = _bwm_tables(data)
+    faces = len(t["faces"])
+    stats = {
+        "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "bwm_type": t["type"],
+        "vertices": len(t["verts"]), "faces": faces, "walkable": t["walkable"],
+        "aabb_nodes": t["aabb_nodes"], "edges": len(t["edges"]), "perimeter_loops": len(t["loops"]),
+        "transitions": sum(1 for _, trans in t["edges"] if trans >= 0),
+    }
+    stats["checks"] = {
+        "aabb_every_face_once": sorted(t["aabb_leaves"]) == list(range(faces)),
+        "aabb_full_tree": t["aabb_nodes"] == max(0, 2 * faces - 1),
+        "perimeters_present": t["walkable"] == 0 or len(t["loops"]) > 0,
+    }
+    try:
+        from pykotor.resource.formats.bwm import read_bwm  # type: ignore[import]
+        read_bwm(data)
+        stats["checks"]["pykotor_reads"] = True
+    except Exception as error:  # independent reader; report, don't mask
+        stats["checks"]["pykotor_reads"] = f"failed: {error}"
+    stats["ok"] = all(value is True for value in stats["checks"].values())
+    return stats
+
+
+def _bwm_semantic_diff(a: bytes, b: bytes) -> Dict[str, bool]:
+    ta, tb = _bwm_tables(a), _bwm_tables(b)
+    return {
+        "vertices": ta["verts"] == tb["verts"],
+        "faces_in_order": ta["faces"] == tb["faces"],
+        "materials": ta["materials"] == tb["materials"],
+        "walkable_count": ta["walkable"] == tb["walkable"],
+        "adjacency": ta["adjacency"] == tb["adjacency"],
+        "edges_and_transitions": sorted(ta["edges"]) == sorted(tb["edges"]),
+        "perimeter_loops": sorted(map(sorted, ta["loops"])) == sorted(map(sorted, tb["loops"])),
+        "aabb_every_face_once": sorted(tb["aabb_leaves"]) == list(range(len(tb["faces"]))),
+    }
+
+
+def _write_wok_bytes(arguments: Dict[str, Any]) -> tuple[bytes, list[int]]:
+    mf = _wok_core()
+    vertices = [tuple(float(value) for value in vertex) for vertex in arguments["vertices"]]
+    faces = []
+    for row in arguments["faces"]:
+        v1, v2, v3 = (int(index) for index in row["v"])
+        trans = [int(value) for value in row.get("transitions", (-1, -1, -1))]
+        faces.append(mf.WOKFace(v1, v2, v3, int(row["material"]), trans1=trans[0], trans2=trans[1], trans3=trans[2]))
+    wok = mf.WOKData(name=str(arguments.get("name", "")), verts=vertices, faces=faces)
+    if arguments.get("position") is not None:
+        wok.position = tuple(float(value) for value in arguments["position"])
+    # The writer stores walkable faces first, each group in input order; report that map.
+    order = [i for i, face in enumerate(faces) if int(face.surface) in mf.WALKABLE_IDS]
+    order += [i for i, face in enumerate(faces) if int(face.surface) not in mf.WALKABLE_IDS]
+    return mf._serialize_wok_data(wok, source_raw=None), order
+
+
+async def handle_write_wok(arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """Write an area WOK from vertices, faces, materials and edge transitions."""
+    try:
+        data, order = await asyncio.to_thread(_write_wok_bytes, arguments)
+        stats = _bwm_stats(data)
+        if not stats["ok"] and not arguments.get("write_failing", False):
+            return {"type": "text", "text": json.dumps({"written": False, **stats})}
+        out = Path(arguments["out_path"])
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(data)
+        return {"type": "text", "text": json.dumps({"written": str(out), **stats, "face_order": order})}
+    except (KeyError, IndexError, TypeError, ValueError, OSError, ImportError) as error:
+        return _err(str(error))
+
+
+async def handle_wok_roundtrip(arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """Re-serialize a WOK through the writer (never the raw passthrough) and compare."""
+    try:
+        if arguments.get("wok_path"):
+            source = Path(arguments["wok_path"]).read_bytes()
+        else:
+            game = resolve_game(str(arguments.get("game", "")))
+            if game is None:
+                return _err("Give wok_path, or game (k1/k2) and resref.")
+            resref = str(arguments["resref"]).strip().lower().removesuffix(".wok")
+            entry = load_installation(game).get_resource(resref, "WOK")
+            if entry is None:
+                return _err(f"Walkmesh {resref}.wok not found.")
+            source = bytes(entry.data)
+        mf = _wok_core()
+        wok = mf.WOKData.from_bytes(source)
+        rewritten = await asyncio.to_thread(mf._serialize_wok_data, wok, source_raw=None)
+        semantic = _bwm_semantic_diff(source, rewritten)
+        identical = source == rewritten
+        verdict = "IDENTICAL" if identical else ("EQUIVALENT" if all(semantic.values()) else "DIFFERENT")
+        if arguments.get("out_path"):
+            Path(arguments["out_path"]).write_bytes(rewritten)
+        return {"type": "text", "text": json.dumps({
+            "verdict": verdict, "byte_identical": identical, "semantic": semantic,
+            "source": _bwm_stats(source), "rewritten": _bwm_stats(rewritten)})}
+    except (KeyError, TypeError, ValueError, OSError, ImportError, struct.error) as error:
         return _err(str(error))
