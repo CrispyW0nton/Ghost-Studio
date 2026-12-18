@@ -1,5 +1,21 @@
 # Changes
 
+## 2026-12-17 - Expose Map Studio's WOK writer as kotormcp tools
+
+- Owner: DXM114 (Dathomir cave lane)
+- `kotor_write_wok` writes an area WOK from vertices, faces, materials and per-edge
+  transitions through Map Studio's index-stable writer (`_serialize_wok_data`):
+  a full AABB tree (2F-1 nodes, one leaf per face), adjacency, edges and every
+  perimeter loop. It refuses to write unless every face is in the tree, the
+  perimeters exist and PyKotor reads the file back, and it returns the output
+  face order (walkable faces first). PyKotor's `bytes_bwm` is not used: it writes
+  AABB split planes as an axis index, can drop faces from the tree and can emit
+  zero perimeters.
+- `kotor_wok_roundtrip` re-serializes a WOK through the writer (file path, or
+  game + resref) and reports IDENTICAL, EQUIVALENT or DIFFERENT. Dathomir's
+  DXM_114 room WOKs (P04, R6, R8; up to 12,437 faces) come back byte-identical.
+- 4 new tests. The retail round trip runs with `GHOST_RETAIL_WOK_DIR` set.
+
 ## 2026-12-17 - Read user-call argument order from the compiler layout
 
 - Owner: FDNFIX
