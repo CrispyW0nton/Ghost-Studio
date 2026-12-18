@@ -4664,6 +4664,44 @@ def test_wgpu_material_data_promotes_sprite_alpha_cards_to_alpha_queues() -> Non
     assert forced_hilt_material.sprite_glow == 0.0
 
 
+def test_sprite_name_heuristic_skips_skinned_meshes() -> None:
+    """A creature's skinned body (or a skinned overlay) whose node or texture name contains "glow" / "blade" / "beam"
+    rendered flat white as a luminance-keyed sprite (Dathomir glowwing shyrack, 17 Dec 2026). Skinned meshes are never
+    saber or flare planes, so the name heuristic must skip them; an explicit sprite override still applies; rigid
+    saber blades keep the heuristic."""
+    from src.adapters.rendering.moderngl_renderer_impl import GpuRenderer
+    from src.core.rendering.mesh_render_data import _material_data, _sprite_alpha_source, _sprite_glow
+
+    def mesh(name, texture, skinned, **extra):
+        base = dict(name=name, texture=texture, texture_names=[texture], is_mesh=True, alpha=1.0, txi_blending=0,
+                    txi_alpha_test=0.5, txi_wateralpha=1.0, txi_decal=False, transparency_hint=0, vertices=[], faces=[])
+        if skinned:
+            base.update(skin_data=[object()], bone_map=["torso_g"])
+        base.update(extra)
+        return SimpleNamespace(**base)
+
+    for skinned_body in (mesh("sg_glow", "dxm_shyrk02", True), mesh("Cylinder01", "dxm_shyglow01", True),
+                         mesh("beamtorso", "c_bladebeast01", True)):
+        assert _sprite_alpha_source(skinned_body) == 0
+        assert _sprite_glow(skinned_body) == 0.0
+        material = _material_data(skinned_body, {})
+        assert material.sprite_alpha_source == 0
+        assert material.sprite_glow == 0.0
+        assert GpuRenderer._sprite_alpha_source(skinned_body) == 0
+        assert GpuRenderer._sprite_glow(skinned_body) == 0.0
+
+    blade = mesh("plane241", "w_lsabreblue01", False)
+    assert _sprite_alpha_source(blade) == 1
+    assert _sprite_glow(blade) == pytest.approx(1.6)
+    assert GpuRenderer._sprite_glow(blade) == pytest.approx(1.6)
+
+    forced = mesh("sg_glow", "dxm_shyrk02", True, _gr_sprite_alpha_source="luminance", _gr_sprite_glow=1.2)
+    assert _sprite_alpha_source(forced) == 1
+    assert _sprite_glow(forced) == pytest.approx(1.2)
+    assert GpuRenderer._sprite_alpha_source(forced) == 1
+    assert GpuRenderer._sprite_glow(forced) == pytest.approx(1.2)
+
+
 def test_moderngl_sprite_material_panel_state_reaches_renderer_shader() -> None:
     import inspect
 
