@@ -4069,6 +4069,11 @@ class GpuRenderer:
         return f"{getattr(node, 'name', '')} {getattr(node, 'texture', '')} {first_name}".lower()
 
     @staticmethod
+    def _is_skinned_mesh(node) -> bool:
+        """Skinned bodies never take the saber / glow / beam name heuristic (explicit _gr_sprite_* overrides still do)."""
+        return bool(getattr(node, "skin_data", None) or getattr(node, "bone_map", None))
+
+    @staticmethod
     def _has_sprite_material_override(node) -> bool:
         return bool(
             str(getattr(node, "_gr_sprite_category", "") or "").strip()
@@ -4099,7 +4104,7 @@ class GpuRenderer:
             return 1
         if cls._has_sprite_material_override(node):
             return 0
-        if cls._is_sprite_hilt(node):
+        if cls._is_sprite_hilt(node) or cls._is_skinned_mesh(node):
             return 0
         text = cls._sprite_text(node)
         return 1 if any(token in text for token in ("saber", "sabre", "lsabre", "blade", "glow", "flare", "beam")) else 0
@@ -4112,7 +4117,7 @@ class GpuRenderer:
                 return max(0.0, min(4.0, float(explicit)))
             except Exception:
                 return 0.0
-        if cls._is_sprite_hilt(node):
+        if cls._is_sprite_hilt(node) or cls._is_skinned_mesh(node):
             return 0.0
         text = cls._sprite_text(node)
         return 1.6 if any(token in text for token in ("saber", "sabre", "lsabre", "blade", "glow", "flare", "beam")) else 0.0

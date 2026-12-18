@@ -918,7 +918,7 @@ def _sprite_alpha_source(node) -> int:
         return 1
     if _has_sprite_material_override(node):
         return 0
-    if _is_saber_hilt(node):
+    if _is_saber_hilt(node) or _is_skinned_mesh(node):
         return 0
     text = f"{getattr(node, 'name', '')} {getattr(node, 'texture', '')}".lower()
     return 1 if any(token in text for token in ("saber", "sabre", "lsabre", "blade", "glow", "flare", "beam")) else 0
@@ -931,10 +931,17 @@ def _sprite_glow(node) -> float:
             return max(0.0, min(4.0, float(explicit)))
         except Exception:
             return 0.0
-    if _is_saber_hilt(node):
+    if _is_saber_hilt(node) or _is_skinned_mesh(node):
         return 0.0
     text = f"{getattr(node, 'name', '')} {getattr(node, 'texture', '')}".lower()
     return 1.6 if any(token in text for token in ("saber", "sabre", "lsabre", "blade", "glow", "flare", "beam")) else 0.0
+
+
+def _is_skinned_mesh(node) -> bool:
+    """Skinned meshes are bodies, never saber / flare sprite planes: the name heuristic must not turn a creature whose
+    node or texture name merely contains "glow", "blade" or "beam" into a white luminance-keyed sprite. An explicit
+    sprite override (_gr_sprite_*) still applies."""
+    return bool(getattr(node, "skin_data", None) or getattr(node, "bone_map", None))
 
 
 def _is_saber_hilt(node) -> bool:
