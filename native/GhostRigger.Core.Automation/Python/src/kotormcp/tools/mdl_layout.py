@@ -10,6 +10,9 @@ PyKotor reads such a pair without complaint, so this checks the raw bytes:
 - model header MDX size (data +176) == len(mdx)
 - every mesh node: faces index only vertices it has, its MDX range (data offset + stride * vertex
   count) lies inside the .mdx, and every per-vertex element offset lies inside the stride.
+- every mesh node with the shadow flag on stays inside the K2 engine's fixed shadow arrays: at most
+  4,096 vertices and 2,048 faces. Bigger shadow meshes overrun them unchecked (swkotor2 0xA1BCF0 and
+  0xA738E8) and crash the game (Dec 2026, KJA Wookiee bodies and 788 other models). Clear the shadow flag or split the mesh.
 
 CLI (exit 1 on any problem):  python -m kotormcp.tools.mdl_layout <file.mdl | folder> [...]
 """
@@ -23,6 +26,7 @@ from typing import Any
 K1_GEOMETRY_FUNCTION_POINTER0 = 0x413670  # K1 binary models; anything else is read as the K2 layout
 NODE_HEADER = 80
 MESH_FLAG, SABER_FLAG = 0x20, 0x800
+SHADOW_MAX_VERTS, SHADOW_MAX_FACES = 4096, 2048  # K2 engine shadow arrays (unchecked by the engine)
 
 
 def check_pair(mdl: bytes, mdx: bytes | None) -> list[str]:
@@ -60,8 +64,12 @@ def check_pair(mdl: bytes, mdx: bytes | None) -> list[str]:
         stride, _bitmap = struct.unpack_from("<II", d, m + 252)
         elems = struct.unpack_from("<11i", d, m + 260)
         vcount = struct.unpack_from("<H", d, m + 304)[0]
+        shadow = d[m + 311]  # vertex count u16, texture count u16, lightmap, rotate, background, SHADOW, beaming, render
         mdx_off = struct.unpack_from("<I", d, m + data_off)[0]
         name = f"node {number}"
+        if shadow and (vcount > SHADOW_MAX_VERTS or face_n > SHADOW_MAX_FACES):
+            out.append(f"{name}: shadow on with {vcount} vertices / {face_n} faces, over the K2 shadow arrays "
+                       f"({SHADOW_MAX_VERTS} / {SHADOW_MAX_FACES}); clear the shadow flag or split the mesh")
         if face_n:
             top = max(max(struct.unpack_from("<3H", d, face_off + 32 * i + 26)) for i in range(face_n))
             if top >= vcount:
@@ -95,7 +103,7 @@ def check_paths(paths: list[str]) -> dict[str, Any]:
 def get_tools() -> list[dict[str, Any]]:
     return [{
         "name": "kotor_check_mdl_mdx_layout",
-        "description": "Raw layout check of written MDL/MDX files (file and model header MDX sizes, every mesh's MDX range and face indices). Run it on every model a lane writes before handing it over.",
+        "description": "Raw layout check of written MDL/MDX files (file and model header MDX sizes, every mesh's MDX range and face indices, shadow meshes within the K2 limits of 4,096 vertices / 2,048 faces). Run it on every model a lane writes before handing it over.",
         "inputSchema": {
             "type": "object",
             "properties": {"paths": {"type": "array", "items": {"type": "string"}, "description": ".mdl files or folders"}},
