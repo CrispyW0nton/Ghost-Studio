@@ -11,7 +11,9 @@ PyKotor reads such a pair without complaint, so this checks the raw bytes:
 - every mesh node: faces index only vertices it has, its MDX range (data offset + stride * vertex
   count) lies inside the .mdx, and every per-vertex element offset lies inside the stride.
 
-CLI (exit 1 on any problem):  python -m kotormcp.tools.mdl_layout <file.mdl | folder> [...]
+An explicitly named .wok file is checked with Ghost core's raw BWM inspector instead (it is not an MDL).
+
+CLI (exit 1 on any problem):  python -m kotormcp.tools.mdl_layout <file.mdl | file.wok | folder> [...]
 """
 from __future__ import annotations
 
@@ -78,12 +80,19 @@ def check_pair(mdl: bytes, mdx: bytes | None) -> list[str]:
 
 
 def check_paths(paths: list[str]) -> dict[str, Any]:
-    """Check every .mdl in the given files / folders against the .mdx beside it."""
+    """Check MDL/MDX pairs and explicitly supplied WOK files with Ghost core available."""
     files: list[Path] = []
     for p in map(Path, paths):
         files += sorted(q for q in p.iterdir() if q.suffix.lower() == ".mdl") if p.is_dir() else [p]
     rows = []
     for f in files:
+        if f.suffix.lower() == ".wok":
+            from src.core.validation.kotor_module_engine_contract import inspect_raw_wok_structure
+            _, report = inspect_raw_wok_structure(f.stem, f.read_bytes())
+            problems = [f"{i.code}: {i.message}" for s in ("blocking", "error") for i in report.by_severity(s)]
+            rows.append({"mdl": str(f), "kind": "wok", "mdx": None, "ok": not problems, "problems": problems,
+                         "warnings": [f"{i.code}: {i.message}" for i in report.by_severity("warning")]})
+            continue
         x = next((q for q in f.parent.glob(f.stem + ".*") if q.suffix.lower() == ".mdx"), None)
         problems = check_pair(f.read_bytes(), x.read_bytes() if x else None)
         if x is None:
@@ -98,7 +107,7 @@ def get_tools() -> list[dict[str, Any]]:
         "description": "Raw layout check of written MDL/MDX files (file and model header MDX sizes, every mesh's MDX range and face indices). Run it on every model a lane writes before handing it over.",
         "inputSchema": {
             "type": "object",
-            "properties": {"paths": {"type": "array", "items": {"type": "string"}, "description": ".mdl files or folders"}},
+            "properties": {"paths": {"type": "array", "items": {"type": "string"}, "description": ".mdl files or folders; explicitly named .wok files get the raw BWM check"}},
             "required": ["paths"],
         },
     }]
