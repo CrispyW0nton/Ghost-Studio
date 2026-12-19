@@ -43,13 +43,13 @@ STUDIOS = (
     ("Map Studio", "modules_action"),
     ("Characters", "character_builder_action"),
     ("Dialogue", "scripting_dialogue_studio_action"),
+    ("Facial MOCAP", "facial_mocap_lip_action"),
 )
 MORE_STUDIOS = (
     "stock_module_editor_action",
     "head_builder_action",
     "retarget_workbench_action",
     "sequence_editor_action",
-    "facial_mocap_lip_action",
     "gui_editor_action",
     "placeable_builder_action",
     "particle_editor_action",
