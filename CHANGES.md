@@ -1,5 +1,16 @@
 # Changes
 
+## 2026-12-19 - Recover native K2 returns with shared parameter cleanup
+
+- Owner: LordVaderCW
+- Intersects: dd4e0f43 (NCS decompiler and Story call-order fixtures).
+- GhostScripter now recognizes the native K2 jump to a final parameter pop
+  after return-value or local cleanup. It checks the frame and preserves typed
+  diagnostics for unsupported control flow.
+- Verified 24 focused decompiler and Scripting Studio tests, 34 existing Story
+  round trips, and byte-identical native K2 recompilation of three v009 scripts.
+  Regenerated the Workflow Python payload and checked its decompiler bytes.
+
 ## 2026-12-17 - Read user-call argument order from the compiler layout
 
 - Owner: FDNFIX
