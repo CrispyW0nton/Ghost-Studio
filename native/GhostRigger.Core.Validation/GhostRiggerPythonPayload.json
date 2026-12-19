@@ -2,7 +2,7 @@
     "schema": "ghostrigger_python_payload.v1",
     "phase": "P1.5 embedded python payload",
     "project": "GhostRigger.Core.Validation",
-    "file_count": 15,
+    "file_count": 16,
     "originals_remain_in_src": true,
     "files": [
         {
@@ -58,6 +58,12 @@
             "source_path": "src/core/validation/jka_collision_package.py",
             "packaged_path": "Python/src/core/validation/jka_collision_package.py",
             "sha256": "447885a43e9731d6d10ab63952d0991a0ed95633899d6f37f5e71bb53f283258"
+        },
+        {
+            "resource_name": "PYTHON_PAYLOAD_CORE_VALIDATION_JKA_PERCH_ROUTES",
+            "source_path": "src/core/validation/jka_perch_routes.py",
+            "packaged_path": "Python/src/core/validation/jka_perch_routes.py",
+            "sha256": "feb0fc6c1d5e822cf9f459c388a2c692591a730deb15ee702025e0f0e42e8c45"
         },
         {
             "resource_name": "PYTHON_PAYLOAD_CORE_VALIDATION_JKA_WALK_READINESS",

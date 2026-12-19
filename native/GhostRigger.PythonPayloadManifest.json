@@ -1400,7 +1400,7 @@
     },
     {
         "project": "GhostRigger.Core.Validation",
-        "python_file_count": 14,
+        "python_file_count": 16,
         "files": [
             "src\\core\\validation\\__init__.py",
             "src\\core\\validation\\_native.py",
@@ -1410,6 +1410,8 @@
             "src\\core\\validation\\custom_rigged_character_validator.py",
             "src\\core\\validation\\gff_integrity.py",
             "src\\core\\validation\\head_builder_preflight.py",
+            "src\\core\\validation\\jka_collision_package.py",
+            "src\\core\\validation\\jka_perch_routes.py",
             "src\\core\\validation\\jka_walk_readiness.py",
             "src\\core\\validation\\kotor_module_engine_contract.py",
             "src\\core\\validation\\secondary_motion_validator.py",
