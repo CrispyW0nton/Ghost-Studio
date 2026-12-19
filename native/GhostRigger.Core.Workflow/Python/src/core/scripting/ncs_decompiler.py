@@ -648,7 +648,9 @@ class GhostNcsDecompiler:
             elif op == "JMP" and self._switch_ends and self.target(i) == self._switch_ends[-1]:
                 self._stmt(out, indent, stack, "break;")
             elif op in ("RETN", "JMP"):
-                if self._closure_depth or (op == "JMP" and self.target(i) != self.cur.exit) or self.cur.ret:
+                if self._closure_depth or self.cur.ret or (op == "JMP" and (
+                    self.target(i) != self.cur.exit and not self._shared_return_cleanup(i, stack)
+                )):
                     raise NcsDecompileUnsupported(f"unstructured {op} at {i}")
                 self._stmt(out, indent, stack, "return;")
             elif op in ("INCxSP", "DECxSP"):
@@ -691,9 +693,15 @@ class GhostNcsDecompiler:
             if self._closure_depth:
                 raise NcsDecompileUnsupported("return inside an action closure")
             j = i + 1
-            while j < len(self.ops) and self.ops[j] == "MOVSP":
+            while j < self.cur.exit and self.ops[j] == "MOVSP":
                 j += 1
-            if not (self.ops[j] == "RETN" or (self.ops[j] == "JMP" and self.target(j) == self.cur.exit)):
+            if self.ops[j] != "RETN" and not (self.ops[j] == "JMP" and (
+                self.target(j) == self.cur.exit or (
+                    j == i + 2
+                    and self.args(i + 1) == [-sum(entry.size for entry in stack[2:])]
+                    and self._shared_return_cleanup(j, stack[1:2])
+                )
+            )):
                 raise NcsDecompileUnsupported(f"return value without an exit at {i}")
             if self.cur.ret_type == "void":
                 self.cur.ret_type = self._hint_type(value, "")
@@ -724,6 +732,19 @@ class GhostNcsDecompiler:
             out.append((indent, f"{target.text}{part} = {value.text};"))
         return i + 2
 
+    def _shared_return_cleanup(self, jump: int, frame: list[_Entry]) -> bool:
+        tail = self.cur.exit - 1
+        # Native K2 can share the final parameter pop across returning branches.
+        return (
+            jump < tail == self.target(jump)
+            and self.ops[tail] == "MOVSP"
+            and self.args(tail) == [-4]
+            and self.cur.params == 4
+            and len(frame) == 1
+            and frame[0].kind == "var"
+            and frame[0].size == 4
+        )
+
     def _movsp(self, i: int, hi: int, stack: list[_Entry], out: list[Any], indent: int) -> int:
         count = -int(self.args(i)[0])
         probe = list(stack)
@@ -737,13 +758,14 @@ class GhostNcsDecompiler:
         if not all(entry.kind in ("var", "switch") for entry in popped):
             raise NcsDecompileUnsupported(f"mixed stack cleanup at {i}")
         j = i + 1
-        if not self._closure_depth and j < hi and (
-            self.ops[j] == "RETN" or (self.ops[j] == "JMP" and self.target(j) == self.cur.exit)
-        ):
-            if probe or self.cur.ret:
+        if not self._closure_depth and j < hi:
+            direct_exit = self.ops[j] == "RETN" or (self.ops[j] == "JMP" and self.target(j) == self.cur.exit)
+            shared_cleanup = self.ops[j] == "JMP" and self._shared_return_cleanup(j, probe)
+            if direct_exit and (probe or self.cur.ret):
                 raise NcsDecompileUnsupported(f"partial return cleanup at {i}")
-            self._stmt(out, indent, stack, "return;")
-            return j + 1
+            if direct_exit or shared_cleanup:
+                self._stmt(out, indent, stack, "return;")
+                return j + 1
         stack[:] = probe
         return i + 1
 
