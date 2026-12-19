@@ -17,6 +17,7 @@ Tools exposed:
   kotor_walkmesh_validation_diagram — text validation diagram for a BWM/WOK file
   kotor_jka_walk_readiness          — Kotor Academy JKA-mode walkmesh gate for a whole module (hull gaps / slivers,
                                       steep faces, seam steps, spawn / door clearance); core: src/core/validation/jka_walk_readiness.py
+  kotor_jka_perch_routes            — resolve registered perch, gate and removal evidence against explicit JKA collision
 """
 
 from __future__ import annotations
@@ -131,6 +132,38 @@ def get_tools() -> List[Dict[str, Any]]:
                     "reference": {"type": "string", "description": "Path to a SHA-256 reference JSON for compare."},
                 },
                 "required": ["action"],
+            },
+        },
+        {
+            "name": "kotor_jka_perch_routes",
+            "description": (
+                "Validate JKA perch flight, recovery support, gate traces or route removal. Read-only. "
+                "Use versioned registration and collision JSON bound to the same packed MOD SHA-256. "
+                "Missing, unsupported and mismatched evidence yields a FAIL verdict."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "module_path": {"type": "string", "description": "Packed MOD path. If supplied, its SHA-256 is measured."},
+                    "module_sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "Required without module_path."},
+                    "registration_path": {"type": "string", "description": "Effective ghost.jka-perch-registration.v1 JSON file."},
+                    "collision_path": {"type": "string", "description": "Effective ghost.jka-perch-collision.v1 JSON file."},
+                    "routes": {
+                        "type": "array", "minItems": 1,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "route_id": {"type": "string", "minLength": 1},
+                                "kind": {"type": "string", "enum": ["perch", "gate", "removed"]},
+                            },
+                            "required": ["route_id", "kind"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["routes"],
+                "anyOf": [{"required": ["module_path"]}, {"required": ["module_sha256"]}],
+                "additionalProperties": False,
             },
         },
     ]
@@ -329,4 +362,24 @@ async def handle_jka_collision_package(arguments: Dict[str, Any]) -> Dict[str, A
             return _err("Expected plan, run or compare")
         return {"type": "text", "text": json.dumps(result)}
     except (ImportError, KeyError, OSError, TypeError, ValueError) as error:
+        return _err(str(error))
+
+
+async def handle_jka_perch_routes(arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """Read explicit local inputs and evaluate their route evidence off the event loop."""
+    from src.core.validation.jka_perch_routes import validate_jka_perch_routes
+
+    def validate() -> dict:
+        inputs = {}
+        for name in ("registration", "collision"):
+            path = arguments.get(f"{name}_path")
+            inputs[name] = Path(path).read_bytes() if path is not None else None
+        return validate_jka_perch_routes(arguments["routes"], **inputs,
+                                         module_path=arguments.get("module_path"),
+                                         module_sha256=arguments.get("module_sha256"))
+
+    try:
+        result = await asyncio.to_thread(validate)
+        return {"type": "text", "text": json.dumps(result, allow_nan=False)}
+    except (KeyError, OSError, TypeError, ValueError) as error:
         return _err(str(error))

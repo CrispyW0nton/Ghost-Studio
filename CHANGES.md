@@ -34,6 +34,17 @@
   from 19 of 116 to 32 of 116 with no regressions. Three existing Ghost
   decompiler tests passed.
 
+## 2026-12-19 - Validate JKA perch routes offline
+
+- Owner: LordVaderCW
+- Intersects: 7693389f (KotorMCP walkmesh registry and JKA collision tooling).
+- Map validation and KotorMCP now check MOD-bound JKA registration and collision
+  evidence for launch and landing support, swept flight, recovery, gate traces,
+  and removed routes. Missing or mismatched evidence yields a failed verdict.
+- Verified 17 focused cases, two subtests, native stdio fixture dispatch, and
+  byte identity for the regenerated Automation and Validation payloads. The
+  supplied 114b v009 inputs leave all three JKA rows unqualified.
+
 ## 2026-12-14 - Play and export Bink 1 cutscenes
 
 - Owner: LordVaderCW

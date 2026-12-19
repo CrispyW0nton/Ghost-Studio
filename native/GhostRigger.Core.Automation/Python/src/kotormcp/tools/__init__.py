@@ -59,7 +59,8 @@ Architecture note (Constantine, "Structured Design"):
   Refs           (6): kotor_list_references, kotor_find_referrers,
                       kotor_find_strref_referrers, kotor_describe_dlg,
                       kotor_describe_jrl, kotor_describe_resource_refs
-  Walkmesh       (3): kotor_walkmesh_validation_diagram, kotor_jka_walk_readiness, kotor_jka_collision_package
+  Walkmesh       (4): kotor_walkmesh_validation_diagram, kotor_jka_walk_readiness, kotor_jka_collision_package,
+                      kotor_jka_perch_routes
   Archives       (2): kotor_list_archive, kotor_extract_resource
   DebugMaterials (16): material/texture/render assembly debug tools
   Retargeting    (4): ghostrigger_get_retarget_skeleton_info,
@@ -149,7 +150,7 @@ def _native_tools() -> List[Dict[str, Any]]:
         + resource.get_tools()            # 1  get_resource: universal accessor
         + quest.get_tools()               # 1  get_quest: composite quest inspector
         + refs.get_tools()                # 6  reference tracing (ported from upstream)
-        + walkmesh.get_tools()            # 2  walkmesh validation diagram + JKA walk readiness
+        + walkmesh.get_tools()            # 4  walkmesh diagram and JKA validators
         + archives.get_tools()            # 2  archive listing + extraction
         + debug_materials.get_tools()     # 13 debug materials/textures/assembly
         + retargeting.get_tools()         # 4  retargeting introspection/mapping/export
@@ -349,6 +350,8 @@ async def handle_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         return await walkmesh.handle_jka_walk_readiness(arguments)
     if name == "kotor_jka_collision_package":
         return await walkmesh.handle_jka_collision_package(arguments)
+    if name == "kotor_jka_perch_routes":
+        return await walkmesh.handle_jka_perch_routes(arguments)
 
     # ── Archive tools (v3.4 — ported from upstream KotorMCP) ─────────────────
     if name == "kotor_list_archive":
