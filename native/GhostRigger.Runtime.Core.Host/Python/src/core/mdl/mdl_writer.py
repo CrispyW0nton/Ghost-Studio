@@ -2267,13 +2267,14 @@ class MDLBinaryWriter:
           +52  offset_to_unknown0    uint32
           +56  unknown0_count        uint32
           +60  unknown0_count2       uint32
-          +64  bones[16]             uint16[16]  (32 B — NOT 17!)
-          +96  unknown1              uint32      (4 B pad — NOT 2!)
+          +64  bones[17]             uint16[17]  (34 B; the 17th is at +96)
+          +98  unknown1              uint16      (2 B pad)
           = 100 B
 
-        Previous revisions wrote ``bone_parts[17]`` + 2 pad bytes.  That summed
-        to 100 B by coincidence but desynchronised PyKotor's reader on the
-        ``bones`` tuple length and trailing padding.
+        PyKotor names only 16 entries and calls +96 padding, but retail K1 and
+        K2 skins that use a 17th bone (c_ithorian, l_selkath, c_terantanak ...)
+        store its node id at +96.  Writing 0 there binds those vertices to node
+        0.  The bytes are the same for skins with 16 bones or fewer.
         """
         _, ch_offsets = self._mdx_stride_for(node)
 
@@ -2288,7 +2289,7 @@ class MDLBinaryWriter:
         #              Length = total node count of the model.
         #   qbones   : NODE-indexed Vector4 bind quaternion per node id.
         #   tbones   : NODE-indexed Vector3 bind translation per node id.
-        #   bones[16]: palette-indexed uint16.  bones[slot] = node_id.
+        #   bones[17]: palette-indexed uint16.  bones[slot] = node_id.
         #              (MDX bone-ref channel floats index into THIS palette.)
         #
         # Previous revisions wrote bonemap/qbones/tbones palette-indexed
@@ -2406,17 +2407,17 @@ class MDLBinaryWriter:
         buf.write(_wu32(0))
         buf.write(_wu32(unknown0_count))
         buf.write(_wu32(unknown0_count))
-        # +64 bones[16] uint16 — partial-skin "head bone" references.
+        # +64 bones[17] uint16 — palette slot -> node id.
         # Unused slots are zero-filled to match vanilla binary padding and to
-        # avoid confusing tools that compare all 16 entries byte-for-byte.
-        for i in range(16):
+        # avoid confusing tools that compare the entries byte-for-byte.
+        for i in range(17):
             bone_idx = palette_node_ids[i] if i < len(palette_node_ids) else -1
             if bone_idx >= 0:
                 buf.write(_wu16(bone_idx))
             else:
                 buf.write(_wu16(0))
-        # +96 unknown1 uint32 pad
-        buf.write(_wu32(0))
+        # +98 unknown1 uint16 pad
+        buf.write(_wu16(0))
 
         assert buf.tell() - skin_hdr_start == 100, (
             f"Skin sub-header wrong size: {buf.tell() - skin_hdr_start}")

@@ -1398,6 +1398,76 @@ class MDLBinaryWriter:
 #  One-Step Porter convenience function
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _skin_bone_slots(mdl: bytes) -> Dict[Tuple[str, int], Dict[int, Tuple[str, Optional[str]]]]:
+    """Read every skin's bone slots: {(mesh, nth of that name): {slot: (bonemap bone, listed bone)}}.
+
+    ``bonemap bone`` comes from the node-indexed bonemap, ``listed bone`` from the
+    17-entry slot list in the skin header (None = past the list or the node table).
+    Both use node ids in tree order (depth first), which is not always the order
+    of the name table: retail pfbcs differs.
+    """
+    d = mdl[12:]
+
+    def u32(o):
+        return struct.unpack_from('<I', d, o)[0]
+
+    skin_at = 80 + (340 if u32(0) == FP1_K2 else 332)
+    names_at, name_count = u32(184), u32(188)
+
+    tree: List[str] = []
+    skins: List[Tuple[int, str]] = []
+    stack = [u32(40)]
+    while stack:
+        o = stack.pop()
+        flags, _number, name_index = struct.unpack_from('<3H', d, o)
+        kids, kid_count = u32(o + 44), u32(o + 48)
+        stack += [u32(kids + 4 * i) for i in reversed(range(kid_count))]
+        at = u32(names_at + 4 * name_index) if name_index < name_count else None
+        tree.append('' if at is None else d[at:d.index(b'\0', at)].decode('latin-1').lower())
+        if flags & 0x40:
+            skins.append((o + skin_at, tree[-1]))
+
+    def name(i):
+        return tree[i] if 0 <= i < len(tree) else None
+
+    out: Dict[Tuple[str, int], Dict[int, Tuple[str, Optional[str]]]] = {}
+    seen: Dict[str, int] = {}
+    for s, mesh in skins:
+        listed = struct.unpack_from('<17H', d, s + 64)
+        slots = {}
+        for node_id, slot in enumerate(struct.unpack_from(f'<{u32(s + 24)}f', d, u32(s + 20))):
+            if slot >= 0:
+                q = int(slot)
+                slots[q] = (name(node_id), name(listed[q]) if q < 17 else None)
+        seen[mesh] = seen.get(mesh, -1) + 1
+        out[(mesh, seen[mesh])] = slots
+    return out
+
+
+def skin_bone_slot_errors(mdl: bytes, source_mdl: Optional[bytes] = None) -> List[str]:
+    """List every skin bone slot the engine would resolve to the wrong bone.
+
+    With ``source_mdl`` it also compares every slot of every skin with the file
+    it was converted from.  An empty list means every slot reads back correctly.
+    """
+    result = _skin_bone_slots(mdl)
+    errors = [
+        f'{mesh}: slot {slot} lists {listed!r}, bonemap says {bone!r}'
+        for (mesh, _), slots in result.items()
+        for slot, (bone, listed) in sorted(slots.items()) if bone != listed
+    ]
+    if source_mdl is not None:
+        source = _skin_bone_slots(source_mdl)
+        for key in sorted(set(source) | set(result)):
+            before = {slot: pair[0] for slot, pair in source.get(key, {}).items()}
+            after = {slot: pair[0] for slot, pair in result.get(key, {}).items()}
+            errors += [
+                f'{key[0]}: slot {slot} is {after.get(slot)!r}, source has {before.get(slot)!r}'
+                for slot in sorted(set(before) | set(after)) if before.get(slot) != after.get(slot)
+            ]
+    return errors
+
+
 def port_model_file(input_mdl: str, output_mdl: str,
                     target_game: str = 'K2',
                     texture_map: Optional[Dict[str,str]] = None,
@@ -1408,6 +1478,8 @@ def port_model_file(input_mdl: str, output_mdl: str,
       1. Parse input binary MDL/MDX
       2. Port (swap magic, supermodel, textures) to target_game
       3. Write output binary MDL/MDX
+      4. Read every skin bone slot back and compare it with the source;
+         raises ValueError and removes the output if any slot differs
 
     Returns a human-readable report string.
 
@@ -1428,6 +1500,11 @@ def port_model_file(input_mdl: str, output_mdl: str,
     # Write
     writer  = MDLBinaryWriter()
     writer.write(ported, output_mdl, output_mdx)
+
+    errors = skin_bone_slot_errors(Path(output_mdl).read_bytes(), Path(input_mdl).read_bytes())
+    if errors:
+        Path(output_mdl).unlink()
+        raise ValueError(f'Skin bones changed in {output_mdl}: ' + '; '.join(errors[:8]))
 
     report = (
         f"Ported {src_game}→{target_game}: {model.name!r}\n"
